@@ -340,7 +340,6 @@ function StudentProjectPage() {
                 {isWrittenPart(selected) && " · Projeto escrito"}
               </p>
               <h2 className="text-2xl font-semibold">{phaseMeta(selected).name}</h2>
-              
             </div>
             {openReview ? (
               <Badge variant="warning">Nova versão até {fmtDateTime(openReview.resubmit_due_at)}</Badge>
