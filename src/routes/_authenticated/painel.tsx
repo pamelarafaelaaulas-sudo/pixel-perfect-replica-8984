@@ -13,6 +13,6 @@ export const Route = createFileRoute("/_authenticated/painel")({
     ],
   }),
   beforeLoad: ({ context }) => {
-    throw redirect({ to: context.me.role === "teacher" ? "/professora" : "/aluno", replace: true });
+    throw redirect({ to: context.me.role === "teacher" ? "/professora" : context.me.isMonitor ? "/monitor" : "/aluno", replace: true });
   },
 });

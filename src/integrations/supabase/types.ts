@@ -468,6 +468,7 @@ export type Database = {
       }
       diary_entries: {
         Row: {
+          audio_path: string | null
           content: string
           created_at: string
           entry_date: string
@@ -478,6 +479,7 @@ export type Database = {
           student_id: string
         }
         Insert: {
+          audio_path?: string | null
           content: string
           created_at?: string
           entry_date?: string
@@ -488,6 +490,7 @@ export type Database = {
           student_id: string
         }
         Update: {
+          audio_path?: string | null
           content?: string
           created_at?: string
           entry_date?: string
@@ -890,6 +893,54 @@ export type Database = {
           },
         ]
       }
+      group_checkins: {
+        Row: {
+          blocker: string
+          created_at: string
+          group_id: string
+          id: string
+          next_step: string
+          progress: string
+          student_id: string
+          week_start: string
+        }
+        Insert: {
+          blocker?: string
+          created_at?: string
+          group_id: string
+          id?: string
+          next_step?: string
+          progress: string
+          student_id: string
+          week_start: string
+        }
+        Update: {
+          blocker?: string
+          created_at?: string
+          group_id?: string
+          id?: string
+          next_step?: string
+          progress?: string
+          student_id?: string
+          week_start?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "group_checkins_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "group_checkins_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       group_members: {
         Row: {
           class_id: string
@@ -1101,6 +1152,205 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "idea_bank_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      mentorship_credits: {
+        Row: {
+          activity_id: string
+          created_at: string
+          points: number
+          student_id: string
+          teacher_id: string
+        }
+        Insert: {
+          activity_id: string
+          created_at?: string
+          points?: number
+          student_id: string
+          teacher_id: string
+        }
+        Update: {
+          activity_id?: string
+          created_at?: string
+          points?: number
+          student_id?: string
+          teacher_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mentorship_credits_student_id_teacher_id_fkey"
+            columns: ["student_id", "teacher_id"]
+            isOneToOne: false
+            referencedRelation: "reward_wallets"
+            referencedColumns: ["student_id", "teacher_id"]
+          },
+        ]
+      }
+      monitor_activities: {
+        Row: {
+          abnt_checked: boolean
+          assignment_id: string
+          audio_path: string | null
+          created_at: string
+          files_checked: boolean
+          group_id: string
+          id: string
+          kind: string
+          monitor_id: string
+          notes: string
+          photo_path: string | null
+          questions: string
+          status: string
+          teacher_id: string
+          teacher_note: string
+          validated_at: string | null
+        }
+        Insert: {
+          abnt_checked?: boolean
+          assignment_id: string
+          audio_path?: string | null
+          created_at?: string
+          files_checked?: boolean
+          group_id: string
+          id?: string
+          kind: string
+          monitor_id: string
+          notes: string
+          photo_path?: string | null
+          questions?: string
+          status?: string
+          teacher_id: string
+          teacher_note?: string
+          validated_at?: string | null
+        }
+        Update: {
+          abnt_checked?: boolean
+          assignment_id?: string
+          audio_path?: string | null
+          created_at?: string
+          files_checked?: boolean
+          group_id?: string
+          id?: string
+          kind?: string
+          monitor_id?: string
+          notes?: string
+          photo_path?: string | null
+          questions?: string
+          status?: string
+          teacher_id?: string
+          teacher_note?: string
+          validated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "monitor_activities_assignment_id_fkey"
+            columns: ["assignment_id"]
+            isOneToOne: false
+            referencedRelation: "monitor_assignments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "monitor_activities_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "monitor_activities_monitor_id_fkey"
+            columns: ["monitor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "monitor_activities_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      monitor_assignments: {
+        Row: {
+          active: boolean
+          created_at: string
+          elementary_year: number | null
+          group_id: string
+          id: string
+          monitor_id: string
+          teacher_id: string
+        }
+        Insert: {
+          active?: boolean
+          created_at?: string
+          elementary_year?: number | null
+          group_id: string
+          id?: string
+          monitor_id: string
+          teacher_id: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          elementary_year?: number | null
+          group_id?: string
+          id?: string
+          monitor_id?: string
+          teacher_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "monitor_assignments_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "monitor_assignments_teacher_id_monitor_id_fkey"
+            columns: ["teacher_id", "monitor_id"]
+            isOneToOne: false
+            referencedRelation: "monitor_enrollments"
+            referencedColumns: ["teacher_id", "monitor_id"]
+          },
+        ]
+      }
+      monitor_enrollments: {
+        Row: {
+          active: boolean
+          high_school_year: number
+          monitor_id: string
+          teacher_id: string
+        }
+        Insert: {
+          active?: boolean
+          high_school_year?: number
+          monitor_id: string
+          teacher_id: string
+        }
+        Update: {
+          active?: boolean
+          high_school_year?: number
+          monitor_id?: string
+          teacher_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "monitor_enrollments_monitor_id_fkey"
+            columns: ["monitor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "monitor_enrollments_teacher_id_fkey"
             columns: ["teacher_id"]
             isOneToOne: false
             referencedRelation: "profiles"
@@ -2080,6 +2330,14 @@ export type Database = {
         Args: { _p: Database["public"]["Tables"]["projects"]["Row"] }
         Returns: string
       }
+      assign_monitor: {
+        Args: {
+          _elementary_year?: number
+          _group_id: string
+          _monitor_id: string
+        }
+        Returns: undefined
+      }
       banner_group: { Args: { _name: string }; Returns: string }
       can_edit_banner: { Args: { _group_id: string }; Returns: boolean }
       can_join_group_topic: { Args: { _topic: string }; Returns: boolean }
@@ -2211,6 +2469,9 @@ export type Database = {
           submitted_at: string
         }[]
       }
+      monitor_group_detail: { Args: { _group_id: string }; Returns: Json }
+      monitor_workspace: { Args: never; Returns: Json }
+      monitors_group: { Args: { _group_id: string }; Returns: boolean }
       move_member: {
         Args: { _member_id: string; _target_group_id: string }
         Returns: undefined
@@ -2231,6 +2492,19 @@ export type Database = {
         Returns: string
       }
       project_group: { Args: { _project_id: string }; Returns: string }
+      record_monitor_activity: {
+        Args: {
+          _abnt?: boolean
+          _assignment_id: string
+          _audio?: string
+          _files?: boolean
+          _kind: string
+          _notes: string
+          _photo?: string
+          _questions?: string
+        }
+        Returns: string
+      }
       redeem_reward: { Args: { _item_id: string }; Returns: string }
       redeem_teacher_invite: { Args: { _code: string }; Returns: undefined }
       reference_is_missing: {
@@ -2238,6 +2512,7 @@ export type Database = {
         Returns: boolean
       }
       refresh_group_name: { Args: { _group_id: string }; Returns: undefined }
+      remove_monitor_assignment: { Args: { _id: string }; Returns: undefined }
       renumber_projects:
         | { Args: { _class_ids: string[] }; Returns: number }
         | {
@@ -2278,6 +2553,15 @@ export type Database = {
         Returns: undefined
       }
       shares_group_with: { Args: { _other: string }; Returns: boolean }
+      submit_group_checkin: {
+        Args: {
+          _blocker: string
+          _group_id: string
+          _next_step: string
+          _progress: string
+        }
+        Returns: undefined
+      }
       submit_group_diary: { Args: { _group_id: string }; Returns: string }
       submit_phase: { Args: { _project_id: string }; Returns: number }
       sync_reward_wallets: {
@@ -2297,6 +2581,10 @@ export type Database = {
         Args: { _class_id: string; _group_id: string }
         Returns: undefined
       }
+      validate_monitor_activity: {
+        Args: { _approve: boolean; _id: string; _note?: string }
+        Returns: undefined
+      }
       word_count: { Args: { _t: string }; Returns: number }
       written_phase_text: {
         Args: {
@@ -2307,7 +2595,7 @@ export type Database = {
       }
     }
     Enums: {
-      app_role: "teacher" | "student"
+      app_role: "teacher" | "student" | "monitor"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -2435,7 +2723,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["teacher", "student"],
+      app_role: ["teacher", "student", "monitor"],
     },
   },
 } as const

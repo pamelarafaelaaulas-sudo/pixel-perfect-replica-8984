@@ -34,6 +34,7 @@ export const meQuery = queryOptions({
       name: profileRes.data?.name ?? user.email ?? "",
       whatsapp: profileRes.data?.whatsapp ?? "",
       role,
+      isMonitor: rolesRes.data?.some((r) => r.role === "monitor") ?? false,
     };
   },
   staleTime: 60_000,
@@ -203,7 +204,7 @@ export const diaryEntriesQuery = (groupId: string) =>
     queryFn: async () => {
       const { data, error } = await supabase
         .from("diary_entries")
-        .select("id, student_id, entry_date, kind, content, created_at, photo_path")
+        .select("id, student_id, entry_date, kind, content, created_at, photo_path, audio_path")
         .eq("group_id", groupId)
         .order("entry_date", { ascending: true })
         .order("created_at", { ascending: true });

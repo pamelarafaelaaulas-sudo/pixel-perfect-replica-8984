@@ -113,6 +113,7 @@ function TeacherHome() {
                 <Users /> Alunos
               </Link>
             </Button>
+            <Button variant="outline" asChild><Link to="/professora/monitores"><Users /> Monitoria de pares</Link></Button>
             <Button variant="outline" asChild>
               <Link to="/professora/bimestres" search={{ b: 1 }}>
                 <ClipboardList /> Notas do bimestre

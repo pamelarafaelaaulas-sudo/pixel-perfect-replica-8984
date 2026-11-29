@@ -435,6 +435,27 @@
       "when": 1795926310031,
       "tag": "0061_notebook_required_link_fields",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1795963524708,
+      "tag": "0062_peer_monitor_workspace",
+      "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1795963558616,
+      "tag": "0063_monitor_assignment_history_and_diary_audio",
+      "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1795963939245,
+      "tag": "0064_monitor_group_deletion_compatibility",
+      "breakpoints": true
     }
   ]
 }

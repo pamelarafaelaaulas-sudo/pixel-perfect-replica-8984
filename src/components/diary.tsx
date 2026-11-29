@@ -26,8 +26,9 @@ import {
 import { formatPoints } from "@/lib/penalty";
 import { fmtDateTime } from "@/lib/format";
 import { DIARY_PHOTO_TYPES } from "@/lib/diary-evaluation";
+import { MonitorMedia } from "./monitor-media";
 
-type Entry = { id: string; student_id: string; entry_date: string; kind: string; content: string; created_at: string; photo_path?: string | null };
+type Entry = { id: string; student_id: string; entry_date: string; kind: string; content: string; created_at: string; photo_path?: string | null; audio_path?: string | null };
 
 const PHOTO_BUCKET = "diary-photos";
 
@@ -101,6 +102,7 @@ export function DiaryTimeline({ entries, nameOf }: { entries: Entry[]; nameOf?: 
                     <span className="text-xs text-muted-foreground">escrito em {fmtDateTime(e.created_at)}</span>
                   </div>
                   {e.photo_path && <DiaryPhoto path={e.photo_path} />}
+                  {e.audio_path && <MonitorMedia path={e.audio_path} audio />}
                   {e.content && <p className="mt-2 whitespace-pre-wrap text-foreground">{e.content}</p>}
                 </li>
               ))}
@@ -118,6 +120,7 @@ export function DiaryEntryForm({ groupId, studentId }: { groupId: string; studen
   const minDate = format(new Date(parseISO(today).getTime() - DIARY_MAX_BACKDATE_DAYS * 86400000), "yyyy-MM-dd");
   const [date, setDate] = useState(today);
   const [file, setFile] = useState<File | null>(null);
+  const [audio, setAudio] = useState<File | null>(null);
   const [inputKey, setInputKey] = useState(0);
 
   const add = useMutation({
@@ -125,18 +128,27 @@ export function DiaryEntryForm({ groupId, studentId }: { groupId: string; studen
       if (!file) throw new Error("Escolha a foto da página do diário.");
       if (!DIARY_PHOTO_TYPES.some(type => type === file.type)) throw new Error("Envie uma foto em JPG, PNG, WEBP, HEIC ou HEIF.");
       if (file.size > 10 * 1024 * 1024) throw new Error("A foto pode ter no máximo 10 MB.");
+      let audioPath: string | null = null;
+      if (audio) {
+        if (!audio.type.startsWith("audio/") || audio.size > 10 * 1024 * 1024) throw new Error("Escolha um áudio de até 10 MB.");
+        const audioExt = audio.name.split(".").pop()?.replace(/[^a-z0-9]/gi, "") || "webm";
+        audioPath = `${groupId}/${studentId}/${crypto.randomUUID()}.${audioExt}`;
+        const upload = await supabase.storage.from("monitor-media").upload(audioPath, audio);
+        if (upload.error) throw upload.error;
+      }
       const ext = (file.name.split(".").pop() ?? "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
       const path = `${groupId}/${Date.now()}-${studentId.slice(0, 8)}.${ext}`;
       const up = await supabase.storage.from(PHOTO_BUCKET).upload(path, file, { contentType: file.type });
       if (up.error) throw up.error;
       const { error } = await supabase
         .from("diary_entries")
-        .insert({ group_id: groupId, student_id: studentId, entry_date: date, kind: "registro", content: "Foto do diário físico", photo_path: path });
+        .insert({ group_id: groupId, student_id: studentId, entry_date: date, kind: "registro", content: "Foto do diário físico", photo_path: path, audio_path: audioPath });
       if (error) throw error;
     },
     onSuccess: () => {
       toast.success("Foto do diário enviada");
       setFile(null);
+      setAudio(null);
       setInputKey((k) => k + 1);
       setDate(diaryToday());
       qc.invalidateQueries({ queryKey: ["diary", "entries", groupId] });
@@ -160,6 +172,10 @@ export function DiaryEntryForm({ groupId, studentId }: { groupId: string; studen
       <p className="text-xs text-muted-foreground">
         Fotografe a página do caderno com boa luz e letra legível. As fotos não podem ser apagadas. Dá para datar até {DIARY_MAX_BACKDATE_DAYS} dias para trás.
       </p>
+      <div className="space-y-1.5">
+        <Label htmlFor="diary-audio">Áudio complementar (opcional)</Label>
+        <Input key={`audio-${inputKey}`} id="diary-audio" type="file" accept="audio/mpeg,audio/mp4,audio/ogg,audio/webm,audio/wav" onChange={(e) => setAudio(e.target.files?.[0] ?? null)} />
+      </div>
       <Button disabled={add.isPending || !file}>
         {add.isPending ? <Loader2 className="animate-spin" /> : <Plus />} Enviar foto
       </Button>

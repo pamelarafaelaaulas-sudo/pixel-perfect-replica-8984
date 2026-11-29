@@ -11,6 +11,7 @@ import { IdeaBank } from "@/components/idea-bank";
 import { StudentPhaseNavigation } from "@/components/student-phase-navigation";
 import { GroupResponsibilities } from "@/components/group-responsibilities";
 import { GroupNotebook } from "@/components/group-notebook";
+import { GroupCheckin } from "@/components/group-checkin";
 import { groupNotebookQuery } from "@/lib/notebook-queries";
 import { PhaseTimeline } from "@/components/phase-timeline";
 import { AiFeedback } from "@/components/ai-feedback";
@@ -628,6 +629,7 @@ function StudentProjectPage() {
           </Fold>
           <Fold title="Credenciamento da feira"><StudentFairCard groupId={groupId} /></Fold>
           <Fold title="Diário de bordo"><DiaryCard groupId={groupId} studentId={me?.id ?? ""} /></Fold>
+          <Fold title="Check-in semanal e monitoria"><GroupCheckin groupId={groupId} editable /></Fold>
           <Fold title="Participação em feiras externas"><ExternalFairsCard
             projectId={project.id}
             groupId={groupId}

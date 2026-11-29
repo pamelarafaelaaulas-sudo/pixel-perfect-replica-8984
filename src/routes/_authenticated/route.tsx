@@ -60,7 +60,7 @@ function AuthenticatedLayout() {
               <p className="text-xs text-muted-foreground">{me?.email}</p>
             </div>
             <Badge variant={me?.role === "teacher" ? "highlight" : "secondary"}>
-              {me?.role === "teacher" ? "Professora" : "Aluno(a)"}
+              {me?.role === "teacher" ? "Professora" : me?.isMonitor ? "Monitor(a)" : "Aluno(a)"}
             </Badge>
             <Button variant="ghost" size="icon" onClick={signOut} aria-label="Sair">
               <LogOut />
