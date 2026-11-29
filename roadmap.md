@@ -1,6 +1,6 @@
-- [ ] Create individual reward wallets, teacher-managed catalog and secure redemptions.
+- [x] Create individual reward wallets, teacher-managed catalog and secure redemptions; credits are idempotent and persisted, prices snapshotted, overspending blocked transactionally.
 - [x] Confirm monthly delivery: last class of each month.
-- [ ] Add student shop and monthly teacher order delivery screen; verify authenticated flows.
+- [x] Add student shop and monthly teacher order delivery screen; verified authenticated student redemption, automatic credits, concurrent-spend limits and teacher delivery on desktop/mobile. Temporary test data removed; 16 tests pass.
 - [x] Add a general note copy button for WhatsApp broadcast lists.
 - [x] Add individual free send queues for selected students and deadline reminders.
 - [x] Verify copying and queue progression in the teacher screen (desktop/mobile; no messages sent).
