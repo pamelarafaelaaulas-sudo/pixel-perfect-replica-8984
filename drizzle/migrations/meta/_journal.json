@@ -414,6 +414,13 @@
       "when": 1795925492400,
       "tag": "0058_reward_credit_conflict_target",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1795925656223,
+      "tag": "0059_preserve_article_query_identity",
+      "breakpoints": true
     }
   ]
 }

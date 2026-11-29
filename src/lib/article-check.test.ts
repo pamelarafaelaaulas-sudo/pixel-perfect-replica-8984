@@ -45,4 +45,14 @@ describe("duplicate sources in the group", () => {
   it("blocks same DOI from different links", () => expect(_dup([mk({ url: "https://doi.org/10.1590/abc" }), mk({ title: "Outro estudo diferente aqui", url: "https://x.org/10.1590/ABC" })], 1)).toBe(0));
   it("blocks same title with small variations", () => expect(_dup([base, mk({ url: "https://b.org/x", title: "efeito da temperatura no crescimento de plantas." })], 1)).toBe(0));
   it("allows different works", () => expect(_dup([base, mk({ url: "https://b.org/x", title: "Outro estudo diferente aqui" })], 1)).toBe(-1));
+  it("allows distinct SciELO articles identified by pid", () => {
+    const a = mk({ url: "http://www.scielo.br/scielo.php?script=sci_arttext&pid=S0100-A" });
+    const b = mk({ title: "Outro estudo diferente aqui", url: "http://www.scielo.br/scielo.php?script=sci_arttext&pid=S0100-B" });
+    expect(_dup([a, b], 1)).toBe(-1);
+  });
+  it("still blocks the same query-identified article with a different fragment", () => {
+    const a = mk({ url: "http://www.scielo.br/scielo.php?script=sci_arttext&pid=S0100-A#abstract" });
+    const b = mk({ title: "Outro estudo diferente aqui", url: "https://scielo.br/scielo.php?script=sci_arttext&pid=S0100-A#references" });
+    expect(_dup([a, b], 1)).toBe(0);
+  });
 });

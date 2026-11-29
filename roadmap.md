@@ -1,3 +1,5 @@
+- [x] Fix source identity for query-based article URLs in browser and delivery validation; authenticated SciELO pid delivery passed.
+- [x] Fix live-edit dirty state and contribution attribution; two authenticated students saved separate fields with exact ownership and no double-counting; 38 regression tests passed. Temporary records removed.
 - [x] Create individual reward wallets, teacher-managed catalog and secure redemptions; credits are idempotent and persisted, prices snapshotted, overspending blocked transactionally.
 - [x] Confirm monthly delivery: last class of each month.
 - [x] Add student shop and monthly teacher order delivery screen; verified authenticated student redemption, automatic credits, concurrent-spend limits and teacher delivery on desktop/mobile. Temporary test data removed; 16 tests pass.

@@ -34,6 +34,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { useLiveCollab } from "@/hooks/use-live-collab";
+import { acknowledgeDraft, createCollaborativeDraft, editDraft, localAddedCharacters, localDraftFields } from "@/lib/collaborative-draft";
 import { cn } from "@/lib/utils";
 import type { Database } from "@/integrations/supabase/types";
 import { aiSuggestionsForGroupQuery, diaryGradesQuery, groupDetailQuery, meQuery } from "@/lib/queries";
@@ -149,16 +150,11 @@ function StudentProjectPage() {
   const project = group?.projects ?? null;
 
   const [selected, setSelected] = useState<number>(project?.current_phase ?? 1);
-  const [draft, setDraft] = useState<Draft | null>(project ? toDraft(project) : null);
+  const [editor, setEditor] = useState(() => project ? createCollaborativeDraft(toDraft(project)) : null);
+  const draft = editor?.values ?? null;
   const [pickedIdea, setPickedIdea] = useState<string | null>(null);
-  const saved = useMemo(() => (project ? toDraft(project) : null), [project]);
-
-  const changedFields = useMemo(() => {
-    if (!draft || !saved) return [];
-    return (Object.keys(draft) as (keyof Draft)[]).filter(
-      (k) => JSON.stringify(draft[k]) !== JSON.stringify(saved[k]),
-    );
-  }, [draft, saved]);
+  const saved = useMemo(() => project ? toDraft(project) : null, [project]);
+  const changedFields = editor ? localDraftFields(editor) : [];
 
   const saveMutation = useMutation({
     mutationFn: async () => {
@@ -168,7 +164,8 @@ function StudentProjectPage() {
         setPickedIdea(null);
         qc.invalidateQueries({ queryKey: ["idea-usage"] });
       }
-      if (!project || !draft || !saved || changedFields.length === 0) return;
+      if (!project || !draft || !editor || !me || changedFields.length === 0) return;
+      const snapshot = editor;
       const patch: Partial<Project> = {};
       for (const k of changedFields) {
         if (k === "scientific_articles") patch.scientific_articles = draft.scientific_articles;
@@ -180,14 +177,18 @@ function StudentProjectPage() {
       if (error) throw error;
       const rows = changedFields.map((k) => ({
         project_id: project.id,
-        student_id: me!.id,
+        student_id: me.id,
         section_name: k,
-        char_count_added: Math.max(0, size(draft[k]) - size(saved[k])),
+        char_count_added: localAddedCharacters(snapshot, k, size),
       }));
       const c = await supabase.from("project_contributions").insert(rows);
       if (c.error) throw c.error;
+      setEditor((current) => current ? acknowledgeDraft(current, snapshot) : current);
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["group", groupId] }),
+    onSuccess: () => {
+      live.notifySaved();
+      return qc.invalidateQueries({ queryKey: ["group", groupId] });
+    },
   });
 
   const evaluate = useServerFn(getPhaseEvaluation);
@@ -228,7 +229,12 @@ function StudentProjectPage() {
 
   useWrittenRoundsSync(project?.id ?? "", groupId, project?.written_reviews);
   const live = useLiveCollab(groupId, me ? { id: me.id, name: me.name } : null, (k, v) =>
-    setDraft((d) => (d && k in d ? { ...d, [k]: v } : d)),
+    setEditor((current) => {
+      if (!current || !Object.prototype.hasOwnProperty.call(current.values, k)) return current;
+      const key = k as keyof Draft;
+      return editDraft(current, key, v as Draft[typeof key], false);
+    }),
+    () => { void qc.invalidateQueries({ queryKey: ["group", groupId] }); },
   );
 
   if (!group || !group.classes || !project || !draft) return null;
@@ -254,6 +260,9 @@ function StudentProjectPage() {
   const articlesOpen = selected === 2 && isSubmitted && !isBannerDelivered(project);
   const editable = (!isSubmitted && selected <= project.current_phase && info.state !== "skipped") || !!openReview || articlesOpen;
   const phaseDirty = changedFields.some((f) => phaseFields(selected).includes(f));
+  const peerPending = saved && phaseFields(selected).some((f) =>
+    !changedFields.some((key) => key === f) && JSON.stringify(draft[f as keyof Draft]) !== JSON.stringify(saved[f as keyof Draft]),
+  );
   const problems = [...phaseFields(selected).flatMap((f) => (TABLE_COLUMN_LIST.includes(f as TableColumn) ? tableProblems(draft[f as TableColumn]) : [])), ...phaseProblems(
     selected,
     isBanner
@@ -279,7 +288,7 @@ function StudentProjectPage() {
   const grades = [...(group.grades ?? [])].sort((a, b) => a.trimester - b.trimester);
 
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => {
-    setDraft((d) => (d ? { ...d, [k]: v } : d));
+    setEditor((current) => current ? editDraft(current, k, v, true) : current);
     live.send(k, v);
   };
 
@@ -408,9 +417,8 @@ function StudentProjectPage() {
               <IdeaBank groupId={groupId} classId={group!.class_id}
                 onUse={(i) => {
                   setPickedIdea(i.id);
-                  setDraft((d) =>
-                    d ? { ...d, theme: `${i.theme}\n\n${i.summary}`, guiding_question: d.guiding_question?.trim() ? d.guiding_question : i.question } : d,
-                  );
+                  set("theme", `${i.theme}\n\n${i.summary}`);
+                  if (!draft.guiding_question.trim()) set("guiding_question", i.question);
                 }}
               />
             </Fold>
@@ -526,7 +534,7 @@ function StudentProjectPage() {
           {editable && (
             <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5">
               <p className="text-sm text-muted-foreground">
-                {isBanner ? "O link e o arquivo são salvos na hora." : phaseDirty ? "Há alterações não salvas." : "Tudo salvo."}
+                {isBanner ? "O link e o arquivo são salvos na hora." : phaseDirty ? "Há alterações não salvas." : peerPending ? "Seu colega precisa salvar o texto compartilhado." : "Tudo salvo."}
                 {info.daysLate > 0 &&
                   ` · ${info.daysLate} dia(s) de atraso (−${formatPoints(info.penalty)} até agora)`}
               </p>
@@ -539,7 +547,7 @@ function StudentProjectPage() {
                 {selected === project.current_phase && (
                   <AlertDialog>
                     <AlertDialogTrigger asChild>
-                      <Button disabled={submitMutation.isPending || problems.length > 0}>
+                      <Button disabled={submitMutation.isPending || problems.length > 0 || !!peerPending}>
                         <Send /> Entregar etapa
                       </Button>
                     </AlertDialogTrigger>

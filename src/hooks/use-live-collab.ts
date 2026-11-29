@@ -9,12 +9,15 @@ export function useLiveCollab(
   groupId: string,
   me: { id: string; name: string } | null,
   onRemote: (field: string, value: unknown) => void,
+  onSaved?: () => void,
 ) {
   const [peers, setPeers] = useState<LivePeer[]>([]);
   const chan = useRef<RealtimeChannel | null>(null);
   const field = useRef<string | null>(null);
   const remote = useRef(onRemote);
   remote.current = onRemote;
+  const saved = useRef(onSaved);
+  saved.current = onSaved;
   const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
 
   useEffect(() => {
@@ -35,6 +38,7 @@ export function useLiveCollab(
         const p = payload as { field?: string; value?: unknown };
         if (p.field) remote.current(p.field, p.value);
       })
+      .on("broadcast", { event: "saved" }, () => saved.current?.())
       .subscribe(async (status) => {
         if (status === "SUBSCRIBED") await channel.track({ userId: me.id, name: me.name, field: field.current });
       });
@@ -64,6 +68,9 @@ export function useLiveCollab(
   }, []);
 
   const editingBy = useCallback((f: string) => peers.find((p) => p.field === f) ?? null, [peers]);
+  const notifySaved = useCallback(() => {
+    void chan.current?.send({ type: "broadcast", event: "saved", payload: {} });
+  }, []);
 
-  return { peers, focus, send, editingBy };
+  return { peers, focus, send, editingBy, notifySaved };
 }

@@ -70,16 +70,19 @@ export function articleProblems(a: Article, members: string[], currentYear = new
   return p;
 }
 
+// Query parameters can identify the paper (for example SciELO's pid); only fragments are disposable.
 const urlKey = (u: string) =>
-  u.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/[#?].*$/, "").replace(/\/+$/, "");
+  u.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/#.*$/, "").replace(/\/+$/, "");
 const titleKey = (t: string) => norm(t).replace(/[^a-z0-9]/g, "");
 
 /** Index (0-based) of an earlier source that is the same work (same link, DOI or title), else -1. */
 export function duplicateOf(list: Article[], i: number): number {
-  const a = list[i]!;
+  const a = list[i];
+  if (!a) return -1;
   const u = urlKey(a.url ?? ""), d = extractDoi(a.url ?? "")?.toLowerCase(), t = titleKey(a.title);
   for (let j = 0; j < i; j++) {
-    const b = list[j]!;
+    const b = list[j];
+    if (!b) continue;
     if (u && u === urlKey(b.url ?? "")) return j;
     if (d && d === extractDoi(b.url ?? "")?.toLowerCase()) return j;
     if (t.length >= 10 && t === titleKey(b.title)) return j;
