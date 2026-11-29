@@ -1,3 +1,4 @@
+- [x] Simplify student project layout: compact stage navigation, writing first, collapsed timeline and secondary tools; authenticated student save/reload, navigation and notebook verified at 440px/1280px; 22 regression tests pass, temporary group removed.
 - [x] Add shared group notebook drawer with categorized research links and notes; members edit, owning teacher reads.
 - [x] Verify notebook saving and reload, two-student sharing/editing, stale-edit protection, deletion, outsider denial and teacher read-only access; desktop/mobile checked, 4 tests pass, temporary data removed.
 - [x] Fix source identity for query-based article URLs in browser and delivery validation; authenticated SciELO pid delivery passed.

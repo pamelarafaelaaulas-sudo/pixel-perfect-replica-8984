@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { ResearchPromptCard } from "@/components/research-prompt";
 import { ResearchTutorial } from "@/components/research-tutorial";
 import { IdeaBank } from "@/components/idea-bank";
-import { PageHeader } from "@/components/page-header";
+import { StudentPhaseNavigation } from "@/components/student-phase-navigation";
 import { GroupResponsibilities } from "@/components/group-responsibilities";
 import { GroupNotebook } from "@/components/group-notebook";
 import { groupNotebookQuery } from "@/lib/notebook-queries";
@@ -309,59 +309,13 @@ function StudentProjectPage() {
       <Link to="/aluno" className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeft className="size-4" /> Meus projetos
       </Link>
-      <PageHeader
-        eyebrow={cls.name}
-        title={group.group_name}
-        description={
-          <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            {project.area_code ? (
-              <ProjectCodeTag area={project.area_code} classLabel={cls.code_label} seq={project.code_number} className="text-sm" />
-            ) : (
-              <span className="inline-flex items-center gap-2 text-sm">
-                Escolha a área para gerar o código do projeto:
-                <ProjectAreaPicker projectId={project.id} groupId={groupId} value={null} />
-              </span>
-            )}
-            {members.map((m) => (
-              <a
-                key={m.id}
-                href={whatsappLink(m.whatsapp)}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 text-sm hover:text-primary"
-              >
-                <MessageCircle className="size-3.5" /> {m.profiles?.name}
-                {m.student_id === me?.id && " (você)"}
-              </a>
-            ))}
-          </span>
-        }
-        actions={
-          <div className="flex flex-wrap gap-2">
-            <GroupNotebook groupId={groupId} members={members} editable />
-            <ProjectDocxButton
-              project={project}
-              groupName={group.group_name}
-              authors={members.map((m) => m.profiles?.name ?? "").filter(Boolean)}
-              cls={cls}
-            />
-            <ProjectDocxButton
-              kind="plan"
-              project={project}
-              groupName={group.group_name}
-              authors={members.map((m) => m.profiles?.name ?? "").filter(Boolean)}
-              cls={cls}
-            />
-            {members.length > 1 && (
-              <Button asChild variant="outline">
-                <Link to="/aluno/avaliacao/$groupId" params={{ groupId }}>
-                  <Star /> Avaliar colegas
-                </Link>
-              </Button>
-            )}
-          </div>
-        }
-      />
+      <header className="mb-4 flex min-w-0 items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-xs text-muted-foreground">{cls.name}</p>
+          <h1 className="truncate text-lg font-semibold" title={group.group_name}>{group.group_name}</h1>
+        </div>
+        <GroupNotebook groupId={groupId} members={members} editable />
+      </header>
 
       {live.peers.length > 0 && (
         <div className="mb-3 flex flex-wrap items-center gap-2 rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-sm">
@@ -375,19 +329,18 @@ function StudentProjectPage() {
           ))}
         </div>
       )}
-      <PhaseTimeline phases={lateness.phases} active={selected} onSelect={setSelected} />
-      <Fold title="👥 Responsabilidades do grupo (líder e diário)"><GroupResponsibilities groupId={groupId} members={members} editable /></Fold>
+      <StudentPhaseNavigation phases={lateness.phases} active={selected} onSelect={setSelected} />
 
-      <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_300px]">
-        <section className="card-paper p-6 md:p-8">
-          <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+      <div className="grid min-w-0 gap-6">
+        <section className="min-w-0">
+          <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
             <div>
               <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">
                 Etapa {selected}
                 {isWrittenPart(selected) && " · Projeto escrito"}
               </p>
               <h2 className="text-2xl font-semibold">{phaseMeta(selected).name}</h2>
-              <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{phaseMeta(selected).hint}</p>
+              
             </div>
             {openReview ? (
               <Badge variant="warning">Nova versão até {fmtDateTime(openReview.resubmit_due_at)}</Badge>
@@ -415,27 +368,10 @@ function StudentProjectPage() {
               editable={editable}
             />
           )}
-          <StudentWrittenFeedback reviews={writtenRounds} perDay={Number(cls.late_penalty_per_day)} />
-          {selected === 1 && editable && (
-            <Fold title="💡 Ver banco de ideias">
-              <IdeaBank groupId={groupId} classId={group!.class_id}
-                onUse={(i) => {
-                  setPickedIdea(i.id);
-                  set("theme", `${i.theme}\n\n${i.summary}`);
-                  if (!draft.guiding_question.trim()) set("guiding_question", i.question);
-                }}
-              />
-            </Fold>
-          )}
-          {selected === 2 && (
-            <Fold title="🔎 Ver tutorial de pesquisa">
-              <ResearchTutorial theme={draft.theme ?? ""} />
-            </Fold>
-          )}
           <fieldset disabled={!editable} className="space-y-5">
             {isBanner ? null : selected === 2 ? (
               <div className="space-y-5">
-                <ResearchPromptCard theme={draft.theme ?? ""} />
+                <Fold title="Sugestões de busca"><ResearchPromptCard theme={draft.theme ?? ""} /></Fold>
                 <ArticlesEditor members={members.map((m) => m.profiles?.name ?? "").filter(Boolean)} value={draft.scientific_articles} onChange={(v) => set("scientific_articles", v)} editable={editable} />
               </div>
             ) : (
@@ -453,8 +389,10 @@ function StudentProjectPage() {
                       </>
                     ) : f.key === "references_list" ? (
                       <>
-                        <ReferenceImport articles={draft.scientific_articles} value={draft.references_list} editable={editable} onChange={(v) => set("references_list", v)} />
-                        <ReferenceChecklist values={draft} />
+                        <Fold title="Importar e conferir referências">
+                          <ReferenceImport articles={draft.scientific_articles} value={draft.references_list} editable={editable} onChange={(v) => set("references_list", v)} />
+                          <ReferenceChecklist values={draft} />
+                        </Fold>
                       </>
                     ) : null
                   }
@@ -483,15 +421,37 @@ function StudentProjectPage() {
                   )}
                   {(() => { const column = tableColumnOf(f.key); return column ? (
                     <div className="mt-3">
-                      <ResultTablesEditor value={draft[column]} onChange={(v) => set(column, v)} editable={editable} label={`Tabelas – ${f.label}`} />
+                      <Fold title={`Tabelas – ${f.label}`}><ResultTablesEditor value={draft[column]} onChange={(v) => set(column, v)} editable={editable} label={`Tabelas – ${f.label}`} /></Fold>
                     </div>
                   ) : null; })()}
-                  {(() => { const column = chartColumnOf(f.key); return column ? <StageChartsEditor value={draft[column]} onChange={(v) => set(column, v)} editable={editable} /> : null; })()}
+                  {(() => { const column = chartColumnOf(f.key); return column ? <Fold title={`Gráficos – ${f.label}`}><StageChartsEditor value={draft[column]} onChange={(v) => set(column, v)} editable={editable} /></Fold> : null; })()}
                 </Field>
               ))
             )}
           </fieldset>
 
+          <div className="mt-4">
+            <Fold title="Orientações da etapa">
+              <p className="text-sm text-muted-foreground">{phaseMeta(selected).hint}</p>
+            </Fold>
+          </div>
+          <StudentWrittenFeedback reviews={writtenRounds} perDay={Number(cls.late_penalty_per_day)} />
+          {selected === 1 && editable && (
+            <Fold title="💡 Ver banco de ideias">
+              <IdeaBank groupId={groupId} classId={group!.class_id}
+                onUse={(i) => {
+                  setPickedIdea(i.id);
+                  set("theme", `${i.theme}\n\n${i.summary}`);
+                  if (!draft.guiding_question.trim()) set("guiding_question", i.question);
+                }}
+              />
+            </Fold>
+          )}
+          {selected === 2 && (
+            <Fold title="🔎 Ver tutorial de pesquisa">
+              <ResearchTutorial theme={draft.theme ?? ""} />
+            </Fold>
+          )}
           {selected === 1 && (
             <div className="mt-5">
               <DiaryVideoStep
@@ -616,17 +576,67 @@ function StudentProjectPage() {
           )}
         </section>
 
-        <aside className="space-y-4">
-          <StudentFairCard groupId={groupId} />
-          <DiaryCard groupId={groupId} studentId={me!.id} />
-          <ExternalFairsCard
+        <aside className="min-w-0 space-y-3 border-t border-border pt-4">
+          <Fold title="Todas as etapas e prazos">
+            <PhaseTimeline phases={lateness.phases} active={selected} onSelect={setSelected} />
+          </Fold>
+          <Fold title="Integrantes e ferramentas do grupo">
+          <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            {project.area_code ? (
+              <ProjectCodeTag area={project.area_code} classLabel={cls.code_label} seq={project.code_number} className="text-sm" />
+            ) : (
+              <span className="inline-flex items-center gap-2 text-sm">
+                Escolha a área para gerar o código do projeto:
+                <ProjectAreaPicker projectId={project.id} groupId={groupId} value={null} />
+              </span>
+            )}
+            {members.map((m) => (
+              <a
+                key={m.id}
+                href={whatsappLink(m.whatsapp)}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 text-sm hover:text-primary"
+              >
+                <MessageCircle className="size-3.5" /> {m.profiles?.name}
+                {m.student_id === me?.id && " (você)"}
+              </a>
+            ))}
+          </span>
+          <div className="flex flex-wrap gap-2">
+            <ProjectDocxButton
+              project={project}
+              groupName={group.group_name}
+              authors={members.map((m) => m.profiles?.name ?? "").filter(Boolean)}
+              cls={cls}
+            />
+            <ProjectDocxButton
+              kind="plan"
+              project={project}
+              groupName={group.group_name}
+              authors={members.map((m) => m.profiles?.name ?? "").filter(Boolean)}
+              cls={cls}
+            />
+            {members.length > 1 && (
+              <Button asChild variant="outline">
+                <Link to="/aluno/avaliacao/$groupId" params={{ groupId }}>
+                  <Star /> Avaliar colegas
+                </Link>
+              </Button>
+            )}
+          </div>
+            <GroupResponsibilities groupId={groupId} members={members} editable />
+          </Fold>
+          <Fold title="Credenciamento da feira"><StudentFairCard groupId={groupId} /></Fold>
+          <Fold title="Diário de bordo"><DiaryCard groupId={groupId} studentId={me?.id ?? ""} /></Fold>
+          <Fold title="Participação em feiras externas"><ExternalFairsCard
             projectId={project.id}
             groupId={groupId}
             interest={project.external_fairs_interest}
             fairs={project.external_fairs}
-          />
-          <div className="card-paper p-5">
-            <h3 className="mb-3 text-lg font-semibold">Notas</h3>
+          /></Fold>
+          <Fold title="Notas e descontos por atraso">
+          <div>
             <ul className="space-y-3">
               {BIMESTERS.map(({ number: t, title }) => {
                 const g = grades.find((x) => x.trimester === t);
@@ -666,6 +676,7 @@ function StudentProjectPage() {
             </strong>
             .
           </div>
+          </Fold>
         </aside>
       </div>
     </>
