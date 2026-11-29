@@ -10,6 +10,8 @@ import { ResearchTutorial } from "@/components/research-tutorial";
 import { IdeaBank } from "@/components/idea-bank";
 import { PageHeader } from "@/components/page-header";
 import { GroupResponsibilities } from "@/components/group-responsibilities";
+import { GroupNotebook } from "@/components/group-notebook";
+import { groupNotebookQuery } from "@/lib/notebook-queries";
 import { PhaseTimeline } from "@/components/phase-timeline";
 import { AiFeedback } from "@/components/ai-feedback";
 import { useServerFn } from "@tanstack/react-start";
@@ -100,6 +102,7 @@ export const Route = createFileRoute("/_authenticated/aluno/projeto/$groupId")({
     const [g] = await Promise.all([
       context.queryClient.ensureQueryData(groupDetailQuery(params.groupId)),
       context.queryClient.ensureQueryData(aiSuggestionsForGroupQuery(params.groupId)),
+      context.queryClient.ensureQueryData(groupNotebookQuery(params.groupId)),
     ]);
     if (!g) throw notFound();
   },
@@ -335,6 +338,7 @@ function StudentProjectPage() {
         }
         actions={
           <div className="flex flex-wrap gap-2">
+            <GroupNotebook groupId={groupId} members={members} editable />
             <ProjectDocxButton
               project={project}
               groupName={group.group_name}

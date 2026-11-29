@@ -939,6 +939,59 @@ export type Database = {
           },
         ]
       }
+      group_notebook_entries: {
+        Row: {
+          category: string | null
+          content: string
+          created_at: string
+          created_by: string
+          group_id: string
+          id: string
+          kind: string
+          title: string
+          updated_at: string
+          updated_by: string
+          url: string | null
+          version: number
+        }
+        Insert: {
+          category?: string | null
+          content?: string
+          created_at?: string
+          created_by?: string
+          group_id: string
+          id?: string
+          kind: string
+          title: string
+          updated_at?: string
+          updated_by?: string
+          url?: string | null
+          version?: number
+        }
+        Update: {
+          category?: string | null
+          content?: string
+          created_at?: string
+          created_by?: string
+          group_id?: string
+          id?: string
+          kind?: string
+          title?: string
+          updated_at?: string
+          updated_by?: string
+          url?: string | null
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "group_notebook_entries_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       group_responsibilities: {
         Row: {
           diary_student_id: string | null

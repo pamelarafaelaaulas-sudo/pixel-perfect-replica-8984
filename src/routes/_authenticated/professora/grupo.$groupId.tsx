@@ -5,6 +5,8 @@ import { MessageCircle, RotateCcw, Star, UserMinus, Award, Sparkles } from "luci
 import { toast } from "sonner";
 import { PageHeader } from "@/components/page-header";
 import { GroupResponsibilities } from "@/components/group-responsibilities";
+import { GroupNotebook } from "@/components/group-notebook";
+import { groupNotebookQuery } from "@/lib/notebook-queries";
 import { DiaryApproval } from "@/components/diary-approval";
 import { PhaseTimeline } from "@/components/phase-timeline";
 import { ProjectView } from "@/components/project-view";
@@ -65,6 +67,7 @@ export const Route = createFileRoute("/_authenticated/professora/grupo/$groupId"
       context.queryClient.ensureQueryData(groupDetailQuery(params.groupId)),
       context.queryClient.ensureQueryData(peerEvaluationsForGroupQuery(params.groupId)),
       context.queryClient.ensureQueryData(aiEvaluationsForGroupQuery(params.groupId)),
+      context.queryClient.ensureQueryData(groupNotebookQuery(params.groupId)),
     ]);
     if (!g) throw notFound();
   },
@@ -153,6 +156,7 @@ function TeacherGroupPage() {
         actions={
           project && (
             <div className="flex flex-wrap gap-2">
+            <GroupNotebook groupId={groupId} members={members} />
             <ProjectDocxButton
               project={project}
               groupName={group.group_name}

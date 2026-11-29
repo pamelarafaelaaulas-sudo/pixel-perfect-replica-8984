@@ -1,0 +1,1 @@
+ALTER TABLE public.group_notebook_entries ADD CONSTRAINT notebook_required_link_fields CHECK (kind <> 'link' OR (url IS NOT NULL AND category IS NOT NULL));

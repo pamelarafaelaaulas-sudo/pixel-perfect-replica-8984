@@ -421,6 +421,20 @@
       "when": 1795925656223,
       "tag": "0059_preserve_article_query_identity",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1795926232543,
+      "tag": "0060_shared_group_notebook",
+      "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1795926310031,
+      "tag": "0061_notebook_required_link_fields",
+      "breakpoints": true
     }
   ]
 }
