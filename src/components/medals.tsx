@@ -41,9 +41,9 @@ export function MedalRules() {
   return (
     <p className="text-sm text-muted-foreground">
       Em cada etapa, as 3 melhores avaliações entre entregas no prazo ganham {MEDAL_EMOJI.ouro} ouro, {MEDAL_EMOJI.prata} prata e{" "}
-      {MEDAL_EMOJI.bronze} bronze. No empate, vale a maior antecedência em relação ao prazo da própria turma. As demais entregas avaliadas no prazo ganham {MEDAL_EMOJI.honra} Honra ao Mérito. O placar é provisório enquanto novas avaliações chegam; entregas sem avaliação aguardam classificação. Pontos: ouro{" "}
+      {MEDAL_EMOJI.bronze} bronze. No empate, vale a maior antecedência em relação ao prazo da própria turma. As demais entregas avaliadas no prazo ganham {MEDAL_EMOJI.honra} Honra ao Mérito. O placar é provisório enquanto novas avaliações chegam; entregas sem avaliação aguardam classificação. FlowCoins: ouro{" "}
       {MEDAL_POINTS.ouro}, prata {MEDAL_POINTS.prata}, bronze {MEDAL_POINTS.bronze}, Honra ao Mérito {formatPoints(MEDAL_POINTS.honra)}. Quem
-      somar mais pontos no fim do ano ganha um presente da professora!
+      somar mais FlowCoins no fim do ano ganha um presente da professora!
     </p>
   );
 }
@@ -63,7 +63,7 @@ export function StudentMedals({ classId, groupId, groupName }: { classId: string
       </h2>
       <div className="flex flex-wrap items-center gap-3">
         <span className="font-display text-3xl font-semibold text-foreground">{formatPoints(mine.tally.points)}</span>
-        <span className="text-sm text-muted-foreground">pontos</span>
+        <span className="text-sm text-muted-foreground">FlowCoins</span>
         {mine.tally.total > 0 && (
           <span className="rounded-full bg-primary px-2.5 py-0.5 text-xs font-semibold text-primary-foreground">{mine.position}º lugar na turma</span>
         )}
@@ -98,7 +98,7 @@ export function MedalScoreboards({ rows, classId, groupId }: { rows: ScoreboardR
           {!classId && <h3 className="text-sm font-medium text-muted-foreground">{groups[0]?.className}</h3>}
           <ol className="divide-y divide-border">{groups.map((g) => <li key={g.id} className={cn("flex items-start justify-between gap-3 py-2 text-sm", g.id === groupId && "font-semibold text-primary")}>
             <span className="min-w-0 break-words">{g.tally.total > 0 ? `${g.position}º` : "—"} · {g.name}</span>
-            <span className="shrink-0">{formatPoints(g.tally.points)} pts</span>
+            <span className="shrink-0">{formatPoints(g.tally.points)} FlowCoins</span>
           </li>)}</ol>
         </div>;
       })}
@@ -109,7 +109,7 @@ export function MedalScoreboards({ rows, classId, groupId }: { rows: ScoreboardR
         {pools.length > 1 && <h3 className="text-sm font-medium text-muted-foreground">{rankings.classes.filter((c) => c.poolKey === pool).map((c) => c.name).join(" · ")}</h3>}
         <ol className="divide-y divide-border">{rankings.classes.filter((c) => c.poolKey === pool).sort((a, b) => a.position - b.position).map((c) => <li key={c.id} className={cn("flex items-start justify-between gap-3 py-2 text-sm", c.id === classId && "font-semibold text-primary")}>
           <span className="min-w-0 break-words">{c.tally.total > 0 ? `${c.position}º` : "—"} · {c.name}</span>
-          <span className="shrink-0">{formatPoints(c.tally.points)} pts</span>
+          <span className="shrink-0">{formatPoints(c.tally.points)} FlowCoins</span>
         </li>)}</ol>
       </div>)}
     </section>

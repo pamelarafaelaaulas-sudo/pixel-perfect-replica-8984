@@ -11,7 +11,7 @@ export const Route = createFileRoute("/_authenticated/aluno/lojinha")({
     { title: "Minha lojinha — FECITI Flow" },
     { name: "description", content: "Carteira individual, recompensas e pedidos do aluno no FECITI Flow." },
     { property: "og:title", content: "Minha lojinha — FECITI Flow" },
-    { property: "og:description", content: "Troque seus pontos por itens e serviços da professora." },
+    { property: "og:description", content: "Troque seus FlowCoins por itens e serviços da professora." },
     { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
   ] }),
   loader: ({ context }) => context.queryClient.ensureQueryData(rewardShopQuery(context.me.id, false)),

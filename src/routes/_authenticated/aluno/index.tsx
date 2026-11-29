@@ -112,7 +112,7 @@ function StudentHome() {
         </section>
 
         <div className="space-y-6">
-          <Button asChild variant="highlight" className="w-full"><Link to="/aluno/lojinha"><ShoppingBag /> Lojinha · meus pontos e recompensas</Link></Button>
+          <Button asChild variant="highlight" className="w-full"><Link to="/aluno/lojinha"><ShoppingBag /> Lojinha · meus FlowCoins e recompensas</Link></Button>
           <JoinClass defaultWhatsapp={me?.whatsapp ?? ""} />
           {memberships.length === 0 && <RedeemTeacherInvite />}
         </div>
