@@ -1,3 +1,6 @@
+- [ ] Create individual reward wallets, teacher-managed catalog and secure redemptions.
+- [x] Confirm monthly delivery: last class of each month.
+- [ ] Add student shop and monthly teacher order delivery screen; verify authenticated flows.
 - [x] Add a general note copy button for WhatsApp broadcast lists.
 - [x] Add individual free send queues for selected students and deadline reminders.
 - [x] Verify copying and queue progression in the teacher screen (desktop/mobile; no messages sent).

@@ -400,6 +400,13 @@
       "when": 1795883171886,
       "tag": "0056_article_duplicate_guard",
       "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1795925174851,
+      "tag": "0057_individual_reward_shop",
+      "breakpoints": true
     }
   ]
 }

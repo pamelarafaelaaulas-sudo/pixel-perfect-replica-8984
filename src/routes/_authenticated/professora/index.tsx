@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
-import { Award, BarChart3, Lightbulb, Plus, Trophy, School, Users, ArrowRight, ClipboardList, Palette, CalendarRange, Hash, MessageCircle, ListChecks, CalendarClock, ChevronDown } from "lucide-react";
+import { ShoppingBag, BarChart3, Lightbulb, Plus, Trophy, School, Users, ArrowRight, ClipboardList, Palette, CalendarRange, Hash, MessageCircle, ListChecks, CalendarClock, ChevronDown } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader, EmptyState } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
@@ -80,8 +80,8 @@ function TeacherHome() {
               </Link>
             </Button>
             <Button variant="outline" asChild>
-              <Link to="/professora/medalhas">
-                <Award /> Medalhas
+              <Link to="/professora/lojinha">
+                <ShoppingBag /> Lojinha
               </Link>
             </Button>
             {classes.length > 0 && (

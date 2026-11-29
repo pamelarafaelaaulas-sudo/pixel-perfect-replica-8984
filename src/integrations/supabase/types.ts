@@ -1386,6 +1386,179 @@ export type Database = {
           },
         ]
       }
+      reward_credits: {
+        Row: {
+          created_at: string
+          group_id: string
+          phase_number: number
+          points: number
+          student_id: string
+          teacher_id: string
+        }
+        Insert: {
+          created_at?: string
+          group_id: string
+          phase_number: number
+          points: number
+          student_id: string
+          teacher_id: string
+        }
+        Update: {
+          created_at?: string
+          group_id?: string
+          phase_number?: number
+          points?: number
+          student_id?: string
+          teacher_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reward_credits_student_id_teacher_id_fkey"
+            columns: ["student_id", "teacher_id"]
+            isOneToOne: false
+            referencedRelation: "reward_wallets"
+            referencedColumns: ["student_id", "teacher_id"]
+          },
+        ]
+      }
+      reward_items: {
+        Row: {
+          active: boolean
+          category: string
+          cost: number
+          created_at: string
+          description: string
+          id: string
+          name: string
+          teacher_id: string
+        }
+        Insert: {
+          active?: boolean
+          category?: string
+          cost: number
+          created_at?: string
+          description?: string
+          id?: string
+          name: string
+          teacher_id: string
+        }
+        Update: {
+          active?: boolean
+          category?: string
+          cost?: number
+          created_at?: string
+          description?: string
+          id?: string
+          name?: string
+          teacher_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reward_items_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      reward_orders: {
+        Row: {
+          class_id: string | null
+          class_name: string
+          cost: number
+          created_at: string
+          delivered_at: string | null
+          id: string
+          item_id: string
+          item_name: string
+          status: string
+          student_id: string
+          student_name: string
+          teacher_id: string
+        }
+        Insert: {
+          class_id?: string | null
+          class_name: string
+          cost: number
+          created_at?: string
+          delivered_at?: string | null
+          id?: string
+          item_id: string
+          item_name: string
+          status?: string
+          student_id: string
+          student_name: string
+          teacher_id: string
+        }
+        Update: {
+          class_id?: string | null
+          class_name?: string
+          cost?: number
+          created_at?: string
+          delivered_at?: string | null
+          id?: string
+          item_id?: string
+          item_name?: string
+          status?: string
+          student_id?: string
+          student_name?: string
+          teacher_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reward_orders_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reward_orders_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "reward_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reward_orders_student_id_teacher_id_fkey"
+            columns: ["student_id", "teacher_id"]
+            isOneToOne: false
+            referencedRelation: "reward_wallets"
+            referencedColumns: ["student_id", "teacher_id"]
+          },
+        ]
+      }
+      reward_wallets: {
+        Row: {
+          student_id: string
+          teacher_id: string
+        }
+        Insert: {
+          student_id: string
+          teacher_id: string
+        }
+        Update: {
+          student_id?: string
+          teacher_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reward_wallets_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reward_wallets_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       schedules: {
         Row: {
           class_id: string
@@ -1881,6 +2054,7 @@ export type Database = {
         Returns: string
       }
       delete_group: { Args: { _group_id: string }; Returns: undefined }
+      deliver_reward: { Args: { _order_id: string }; Returns: undefined }
       ethics_extra_problem: {
         Args: {
           _p: Database["public"]["Tables"]["projects"]["Row"]
@@ -2004,6 +2178,7 @@ export type Database = {
         Returns: string
       }
       project_group: { Args: { _project_id: string }; Returns: string }
+      redeem_reward: { Args: { _item_id: string }; Returns: string }
       redeem_teacher_invite: { Args: { _code: string }; Returns: undefined }
       reference_is_missing: {
         Args: { _authors: string; _lines: string[]; _year: string }
@@ -2052,6 +2227,16 @@ export type Database = {
       shares_group_with: { Args: { _other: string }; Returns: boolean }
       submit_group_diary: { Args: { _group_id: string }; Returns: string }
       submit_phase: { Args: { _project_id: string }; Returns: number }
+      sync_reward_wallets: {
+        Args: never
+        Returns: {
+          balance: number
+          earned: number
+          spent: number
+          teacher_id: string
+          teacher_name: string
+        }[]
+      }
       teaches_class: { Args: { _class_id: string }; Returns: boolean }
       teaches_group: { Args: { _group_id: string }; Returns: boolean }
       teaches_student: { Args: { _student_id: string }; Returns: boolean }

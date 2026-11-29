@@ -18,6 +18,7 @@ import { Route as AuthenticatedAlunoRouteRouteImport } from './routes/_authentic
 import { Route as AuthenticatedPainelRouteImport } from './routes/_authenticated/painel'
 import { Route as AuthenticatedProfessoraRouteRouteImport } from './routes/_authenticated/professora/route'
 import { Route as AuthenticatedAlunoIndexRouteImport } from './routes/_authenticated/aluno/index'
+import { Route as AuthenticatedAlunoLojinhaRouteImport } from './routes/_authenticated/aluno/lojinha'
 import { Route as AuthenticatedProfessoraIndexRouteImport } from './routes/_authenticated/professora/index'
 import { Route as AuthenticatedProfessoraAlunosRouteImport } from './routes/_authenticated/professora/alunos'
 import { Route as AuthenticatedProfessoraBannerRouteImport } from './routes/_authenticated/professora/banner'
@@ -28,6 +29,7 @@ import { Route as AuthenticatedProfessoraFeirasRouteImport } from './routes/_aut
 import { Route as AuthenticatedProfessoraIdeiasRouteImport } from './routes/_authenticated/professora/ideias'
 import { Route as AuthenticatedProfessoraIndicadoresRouteImport } from './routes/_authenticated/professora/indicadores'
 import { Route as AuthenticatedProfessoraLembretesRouteImport } from './routes/_authenticated/professora/lembretes'
+import { Route as AuthenticatedProfessoraLojinhaRouteImport } from './routes/_authenticated/professora/lojinha'
 import { Route as AuthenticatedProfessoraMedalhasRouteImport } from './routes/_authenticated/professora/medalhas'
 import { Route as AuthenticatedProfessoraNumeracaoRouteImport } from './routes/_authenticated/professora/numeracao'
 import { Route as AuthenticatedProfessoraPlanejamentoRouteImport } from './routes/_authenticated/professora/planejamento'
@@ -87,6 +89,12 @@ const AuthenticatedAlunoIndexRoute = AuthenticatedAlunoIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AuthenticatedAlunoRouteRoute,
 } as any)
+const AuthenticatedAlunoLojinhaRoute =
+  AuthenticatedAlunoLojinhaRouteImport.update({
+    id: '/lojinha',
+    path: '/lojinha',
+    getParentRoute: () => AuthenticatedAlunoRouteRoute,
+  } as any)
 const AuthenticatedProfessoraIndexRoute =
   AuthenticatedProfessoraIndexRouteImport.update({
     id: '/',
@@ -145,6 +153,12 @@ const AuthenticatedProfessoraLembretesRoute =
   AuthenticatedProfessoraLembretesRouteImport.update({
     id: '/lembretes',
     path: '/lembretes',
+    getParentRoute: () => AuthenticatedProfessoraRouteRoute,
+  } as any)
+const AuthenticatedProfessoraLojinhaRoute =
+  AuthenticatedProfessoraLojinhaRouteImport.update({
+    id: '/lojinha',
+    path: '/lojinha',
     getParentRoute: () => AuthenticatedProfessoraRouteRoute,
   } as any)
 const AuthenticatedProfessoraMedalhasRoute =
@@ -234,6 +248,7 @@ export interface FileRoutesByFullPath {
   '/aluno': typeof AuthenticatedAlunoRouteRouteWithChildren
   '/professora': typeof AuthenticatedProfessoraRouteRouteWithChildren
   '/painel': typeof AuthenticatedPainelRoute
+  '/aluno/lojinha': typeof AuthenticatedAlunoLojinhaRoute
   '/professora/alunos': typeof AuthenticatedProfessoraAlunosRoute
   '/professora/banner': typeof AuthenticatedProfessoraBannerRoute
   '/professora/bimestres': typeof AuthenticatedProfessoraBimestresRoute
@@ -243,6 +258,7 @@ export interface FileRoutesByFullPath {
   '/professora/ideias': typeof AuthenticatedProfessoraIdeiasRoute
   '/professora/indicadores': typeof AuthenticatedProfessoraIndicadoresRoute
   '/professora/lembretes': typeof AuthenticatedProfessoraLembretesRoute
+  '/professora/lojinha': typeof AuthenticatedProfessoraLojinhaRoute
   '/professora/medalhas': typeof AuthenticatedProfessoraMedalhasRoute
   '/professora/numeracao': typeof AuthenticatedProfessoraNumeracaoRoute
   '/professora/planejamento': typeof AuthenticatedProfessoraPlanejamentoRoute
@@ -265,6 +281,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/painel': typeof AuthenticatedPainelRoute
+  '/aluno/lojinha': typeof AuthenticatedAlunoLojinhaRoute
   '/professora/alunos': typeof AuthenticatedProfessoraAlunosRoute
   '/professora/banner': typeof AuthenticatedProfessoraBannerRoute
   '/professora/bimestres': typeof AuthenticatedProfessoraBimestresRoute
@@ -274,6 +291,7 @@ export interface FileRoutesByTo {
   '/professora/ideias': typeof AuthenticatedProfessoraIdeiasRoute
   '/professora/indicadores': typeof AuthenticatedProfessoraIndicadoresRoute
   '/professora/lembretes': typeof AuthenticatedProfessoraLembretesRoute
+  '/professora/lojinha': typeof AuthenticatedProfessoraLojinhaRoute
   '/professora/medalhas': typeof AuthenticatedProfessoraMedalhasRoute
   '/professora/numeracao': typeof AuthenticatedProfessoraNumeracaoRoute
   '/professora/planejamento': typeof AuthenticatedProfessoraPlanejamentoRoute
@@ -300,6 +318,7 @@ export interface FileRoutesById {
   '/_authenticated/aluno': typeof AuthenticatedAlunoRouteRouteWithChildren
   '/_authenticated/professora': typeof AuthenticatedProfessoraRouteRouteWithChildren
   '/_authenticated/painel': typeof AuthenticatedPainelRoute
+  '/_authenticated/aluno/lojinha': typeof AuthenticatedAlunoLojinhaRoute
   '/_authenticated/professora/alunos': typeof AuthenticatedProfessoraAlunosRoute
   '/_authenticated/professora/banner': typeof AuthenticatedProfessoraBannerRoute
   '/_authenticated/professora/bimestres': typeof AuthenticatedProfessoraBimestresRoute
@@ -309,6 +328,7 @@ export interface FileRoutesById {
   '/_authenticated/professora/ideias': typeof AuthenticatedProfessoraIdeiasRoute
   '/_authenticated/professora/indicadores': typeof AuthenticatedProfessoraIndicadoresRoute
   '/_authenticated/professora/lembretes': typeof AuthenticatedProfessoraLembretesRoute
+  '/_authenticated/professora/lojinha': typeof AuthenticatedProfessoraLojinhaRoute
   '/_authenticated/professora/medalhas': typeof AuthenticatedProfessoraMedalhasRoute
   '/_authenticated/professora/numeracao': typeof AuthenticatedProfessoraNumeracaoRoute
   '/_authenticated/professora/planejamento': typeof AuthenticatedProfessoraPlanejamentoRoute
@@ -335,6 +355,7 @@ export interface FileRouteTypes {
     | '/aluno'
     | '/professora'
     | '/painel'
+    | '/aluno/lojinha'
     | '/professora/alunos'
     | '/professora/banner'
     | '/professora/bimestres'
@@ -344,6 +365,7 @@ export interface FileRouteTypes {
     | '/professora/ideias'
     | '/professora/indicadores'
     | '/professora/lembretes'
+    | '/professora/lojinha'
     | '/professora/medalhas'
     | '/professora/numeracao'
     | '/professora/planejamento'
@@ -366,6 +388,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/sitemap.xml'
     | '/painel'
+    | '/aluno/lojinha'
     | '/professora/alunos'
     | '/professora/banner'
     | '/professora/bimestres'
@@ -375,6 +398,7 @@ export interface FileRouteTypes {
     | '/professora/ideias'
     | '/professora/indicadores'
     | '/professora/lembretes'
+    | '/professora/lojinha'
     | '/professora/medalhas'
     | '/professora/numeracao'
     | '/professora/planejamento'
@@ -400,6 +424,7 @@ export interface FileRouteTypes {
     | '/_authenticated/aluno'
     | '/_authenticated/professora'
     | '/_authenticated/painel'
+    | '/_authenticated/aluno/lojinha'
     | '/_authenticated/professora/alunos'
     | '/_authenticated/professora/banner'
     | '/_authenticated/professora/bimestres'
@@ -409,6 +434,7 @@ export interface FileRouteTypes {
     | '/_authenticated/professora/ideias'
     | '/_authenticated/professora/indicadores'
     | '/_authenticated/professora/lembretes'
+    | '/_authenticated/professora/lojinha'
     | '/_authenticated/professora/medalhas'
     | '/_authenticated/professora/numeracao'
     | '/_authenticated/professora/planejamento'
@@ -501,6 +527,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAlunoIndexRouteImport
       parentRoute: typeof AuthenticatedAlunoRouteRoute
     }
+    '/_authenticated/aluno/lojinha': {
+      id: '/_authenticated/aluno/lojinha'
+      path: '/lojinha'
+      fullPath: '/aluno/lojinha'
+      preLoaderRoute: typeof AuthenticatedAlunoLojinhaRouteImport
+      parentRoute: typeof AuthenticatedAlunoRouteRoute
+    }
     '/_authenticated/professora/': {
       id: '/_authenticated/professora/'
       path: '/'
@@ -569,6 +602,13 @@ declare module '@tanstack/react-router' {
       path: '/lembretes'
       fullPath: '/professora/lembretes'
       preLoaderRoute: typeof AuthenticatedProfessoraLembretesRouteImport
+      parentRoute: typeof AuthenticatedProfessoraRouteRoute
+    }
+    '/_authenticated/professora/lojinha': {
+      id: '/_authenticated/professora/lojinha'
+      path: '/lojinha'
+      fullPath: '/professora/lojinha'
+      preLoaderRoute: typeof AuthenticatedProfessoraLojinhaRouteImport
       parentRoute: typeof AuthenticatedProfessoraRouteRoute
     }
     '/_authenticated/professora/medalhas': {
@@ -666,6 +706,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedAlunoRouteRouteChildren {
+  AuthenticatedAlunoLojinhaRoute: typeof AuthenticatedAlunoLojinhaRoute
   AuthenticatedAlunoIndexRoute: typeof AuthenticatedAlunoIndexRoute
   AuthenticatedAlunoAvaliacaoGroupIdRoute: typeof AuthenticatedAlunoAvaliacaoGroupIdRoute
   AuthenticatedAlunoDiarioGroupIdRoute: typeof AuthenticatedAlunoDiarioGroupIdRoute
@@ -674,6 +715,7 @@ interface AuthenticatedAlunoRouteRouteChildren {
 
 const AuthenticatedAlunoRouteRouteChildren: AuthenticatedAlunoRouteRouteChildren =
   {
+    AuthenticatedAlunoLojinhaRoute: AuthenticatedAlunoLojinhaRoute,
     AuthenticatedAlunoIndexRoute: AuthenticatedAlunoIndexRoute,
     AuthenticatedAlunoAvaliacaoGroupIdRoute:
       AuthenticatedAlunoAvaliacaoGroupIdRoute,
@@ -697,6 +739,7 @@ interface AuthenticatedProfessoraRouteRouteChildren {
   AuthenticatedProfessoraIdeiasRoute: typeof AuthenticatedProfessoraIdeiasRoute
   AuthenticatedProfessoraIndicadoresRoute: typeof AuthenticatedProfessoraIndicadoresRoute
   AuthenticatedProfessoraLembretesRoute: typeof AuthenticatedProfessoraLembretesRoute
+  AuthenticatedProfessoraLojinhaRoute: typeof AuthenticatedProfessoraLojinhaRoute
   AuthenticatedProfessoraMedalhasRoute: typeof AuthenticatedProfessoraMedalhasRoute
   AuthenticatedProfessoraNumeracaoRoute: typeof AuthenticatedProfessoraNumeracaoRoute
   AuthenticatedProfessoraPlanejamentoRoute: typeof AuthenticatedProfessoraPlanejamentoRoute
@@ -722,6 +765,7 @@ const AuthenticatedProfessoraRouteRouteChildren: AuthenticatedProfessoraRouteRou
       AuthenticatedProfessoraIndicadoresRoute,
     AuthenticatedProfessoraLembretesRoute:
       AuthenticatedProfessoraLembretesRoute,
+    AuthenticatedProfessoraLojinhaRoute: AuthenticatedProfessoraLojinhaRoute,
     AuthenticatedProfessoraMedalhasRoute: AuthenticatedProfessoraMedalhasRoute,
     AuthenticatedProfessoraNumeracaoRoute:
       AuthenticatedProfessoraNumeracaoRoute,

@@ -2,7 +2,7 @@ import { brMobileProblem, maskBrPhone } from "@/lib/phone";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
-import { ArrowRight, GraduationCap, KeyRound, Plus, Users } from "lucide-react";
+import { ArrowRight, GraduationCap, KeyRound, Plus, Users, ShoppingBag } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
@@ -15,7 +15,6 @@ import { PHASES, phaseMeta } from "@/lib/phases";
 import { fmtAgo } from "@/lib/format";
 import { AreaSelect, ProjectCodeTag } from "@/components/project-code";
 import { FairCountdown } from "@/components/fair-countdown";
-import { StudentMedals } from "@/components/medals";
 import { StudentAlerts } from "@/components/student-alerts";
 
 export const Route = createFileRoute("/_authenticated/aluno/")({
@@ -113,11 +112,7 @@ function StudentHome() {
         </section>
 
         <div className="space-y-6">
-          {memberships.map((m) =>
-            m.groups?.classes ? (
-              <StudentMedals key={m.id} classId={m.groups.classes.id} groupId={m.groups.id} groupName={m.groups.group_name} />
-            ) : null,
-          )}
+          <Button asChild variant="highlight" className="w-full"><Link to="/aluno/lojinha"><ShoppingBag /> Lojinha · meus pontos e recompensas</Link></Button>
           <JoinClass defaultWhatsapp={me?.whatsapp ?? ""} />
           {memberships.length === 0 && <RedeemTeacherInvite />}
         </div>
