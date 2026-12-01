@@ -363,6 +363,10 @@ function StudentProjectPage() {
             )}
           </div>
 
+          <Fold title="Orientações da etapa">
+            <p className="text-sm text-muted-foreground">{phaseMeta(selected).hint}</p>
+          </Fold>
+
           {isBanner && (
             <BannerStage
               key={project.id}
@@ -438,11 +442,6 @@ function StudentProjectPage() {
             )}
           </fieldset>
 
-          <div className="mt-4">
-            <Fold title="Orientações da etapa">
-              <p className="text-sm text-muted-foreground">{phaseMeta(selected).hint}</p>
-            </Fold>
-          </div>
           <StudentWrittenFeedback reviews={writtenRounds} perDay={Number(cls.late_penalty_per_day)} />
           {selected === 1 && editable && (
             <Fold title="💡 Ver banco de ideias">
