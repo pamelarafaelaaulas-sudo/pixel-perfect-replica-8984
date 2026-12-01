@@ -46,6 +46,8 @@ function StudentHome() {
         description="Aqui ficam os projetos dos seus grupos. Para entrar numa turma nova, use o código que a professora passou."
       />
 
+      <Button asChild variant="highlight" className="mb-6 w-full"><Link to="/aluno/lojinha"><ShoppingBag /> Lojinha · meus FlowCoins e recompensas</Link></Button>
+
       <FairCountdown
         classes={memberships.flatMap((m) => (m.groups?.classes ? [m.groups.classes] : []))}
       />
@@ -113,7 +115,6 @@ function StudentHome() {
 
         <div className="space-y-6">
           {me?.isMonitor && <Button asChild variant="outline" className="w-full"><Link to="/monitor"><GraduationCap /> Minhas tutorias · Monitor (3ª série)</Link></Button>}
-          <Button asChild variant="highlight" className="w-full"><Link to="/aluno/lojinha"><ShoppingBag /> Lojinha · meus FlowCoins e recompensas</Link></Button>
           <JoinClass defaultWhatsapp={me?.whatsapp ?? ""} />
           {memberships.length === 0 && <RedeemTeacherInvite />}
         </div>
