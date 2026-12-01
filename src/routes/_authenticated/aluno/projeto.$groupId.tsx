@@ -13,6 +13,7 @@ import { GroupResponsibilities } from "@/components/group-responsibilities";
 import { GroupNotebook } from "@/components/group-notebook";
 import { GroupCheckin } from "@/components/group-checkin";
 import { CheckinReminder } from "@/components/checkin-reminder";
+import { DraFlow } from "@/components/dra-flow";
 import { groupNotebookQuery } from "@/lib/notebook-queries";
 import { PhaseTimeline } from "@/components/phase-timeline";
 import { AiFeedback } from "@/components/ai-feedback";
@@ -87,6 +88,7 @@ import { ProjectAreaPicker, ProjectCodeTag } from "@/components/project-code";
 import { ProjectDocxButton } from "@/components/project-docx";
 import { StudentWrittenFeedback, StudentWrittenResubmit, stageReviews, useWrittenRoundsSync } from "@/components/written-review";
 import { writtenPhaseText } from "@/lib/written-review";
+import type { ProjectRow } from "@/lib/project-row";
 
 export const Route = createFileRoute("/_authenticated/aluno/projeto/$groupId")({
   staticData: { sitemap: false },
@@ -111,7 +113,7 @@ export const Route = createFileRoute("/_authenticated/aluno/projeto/$groupId")({
   component: StudentProjectPage,
 });
 
-type Project = Database["public"]["Tables"]["projects"]["Row"];
+type Project = ProjectRow;
 type Draft = Record<TextFieldKey, string> & { scientific_articles: Article[] } & Record<TableColumn, ResultTable[]> & Record<ChartColumn, StageChart[]>;
 
 function toDraft(p: Project): Draft {
@@ -241,6 +243,7 @@ function StudentProjectPage() {
     }),
     () => { void qc.invalidateQueries({ queryKey: ["group", groupId] }); },
     () => { void qc.invalidateQueries({ queryKey: ["checkins", groupId] }); },
+    () => { void qc.invalidateQueries({ queryKey: ["dra-flow", groupId] }); },
   );
   // Untouched fields follow the saved copy unless an online teammate is still typing them,
   // so text a teammate abandoned (or a missed update) cannot keep delivery blocked.
@@ -318,6 +321,7 @@ function StudentProjectPage() {
   return (
     <>
       <CheckinReminder groupId={groupId} onDone={live.notifyCheckin} />
+      <DraFlow groupId={groupId} members={members} meId={me?.id ?? null} editable onAnswered={live.notifyAssistant} />
       <Link to="/aluno" className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeft className="size-4" /> Meus projetos
       </Link>
@@ -373,7 +377,7 @@ function StudentProjectPage() {
               </Button>
             )}
           </div>
-            <GroupResponsibilities groupId={groupId} members={members} editable />
+            <GroupResponsibilities groupId={groupId} members={members} editable collapsible />
       </div>
 
       {live.peers.length > 0 && (

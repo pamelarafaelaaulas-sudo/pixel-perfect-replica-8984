@@ -7,8 +7,9 @@ import type { Database } from "@/integrations/supabase/types";
 import { buildAbntModel, buildPlanModel, docxFileName } from "@/lib/abnt-doc";
 import { downloadBlob } from "@/lib/export-xlsx";
 import { areaLabel, projectCode } from "@/lib/project-code";
+import type { ProjectRow } from "@/lib/project-row";
 
-type Project = Database["public"]["Tables"]["projects"]["Row"];
+type Project = ProjectRow;
 
 type Props = {
   project: Project;

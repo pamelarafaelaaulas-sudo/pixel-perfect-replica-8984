@@ -7,8 +7,9 @@ import { ResultTableView } from "@/components/result-tables";
 import { parseTables } from "@/lib/result-tables";
 import { parseCharts } from "@/lib/stage-charts";
 import { StageChartView } from "@/components/stage-charts";
+import type { ProjectRow } from "@/lib/project-row";
 
-type Project = Database["public"]["Tables"]["projects"]["Row"];
+type Project = ProjectRow;
 
 function Empty() {
   return <p className="text-sm italic text-muted-foreground">Ainda não preenchido.</p>;

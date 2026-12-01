@@ -11,6 +11,7 @@ export function useLiveCollab(
   onRemote: (field: string, value: unknown) => void,
   onSaved?: () => void,
   onCheckin?: () => void,
+  onAssistant?: () => void,
 ) {
   const [peers, setPeers] = useState<LivePeer[]>([]);
   // Field -> teammate whose unsaved typing it shows; cleared when that teammate saves.
@@ -25,6 +26,8 @@ export function useLiveCollab(
   saved.current = onSaved;
   const checkin = useRef(onCheckin);
   checkin.current = onCheckin;
+  const assistant = useRef(onAssistant);
+  assistant.current = onAssistant;
   const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
 
   useEffect(() => {
@@ -55,6 +58,7 @@ export function useLiveCollab(
         saved.current?.();
       })
       .on("broadcast", { event: "checkin" }, () => checkin.current?.())
+      .on("broadcast", { event: "assistant" }, () => assistant.current?.())
       .subscribe(async (status) => {
         if (status === "SUBSCRIBED") await channel.track({ userId: me.id, name: me.name, field: field.current });
       });
@@ -93,11 +97,16 @@ export function useLiveCollab(
     void chan.current?.send({ type: "broadcast", event: "checkin", payload: { from: meId.current } });
   }, []);
 
+  /** Tell teammates the shared Dra. Flow conversation has a new answer. */
+  const notifyAssistant = useCallback(() => {
+    void chan.current?.send({ type: "broadcast", event: "assistant", payload: { from: meId.current } });
+  }, []);
+
   /** Fields showing unsaved text of a teammate who is still online. */
   const held = useMemo(
     () => Object.keys(owners).filter((f) => peers.some((p) => p.userId === owners[f])),
     [owners, peers],
   );
 
-  return { peers, focus, send, editingBy, notifySaved, notifyCheckin, held };
+  return { peers, focus, send, editingBy, notifySaved, notifyCheckin, notifyAssistant, held };
 }

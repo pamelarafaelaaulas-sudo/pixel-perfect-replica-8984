@@ -26,10 +26,11 @@ import { PHASES, WRITTEN_END, WRITTEN_START, phaseMeta } from "@/lib/phases";
 import { daysLate, formatPoints, phasePenalty } from "@/lib/penalty";
 import { fmtDateTime } from "@/lib/format";
 import { scoreTone } from "@/components/ai-feedback";
+import type { ProjectRow } from "@/lib/project-row";
 
 export type WrittenReview = Database["public"]["Tables"]["written_reviews"]["Row"];
 type Comparison = Database["public"]["Tables"]["written_comparisons"]["Row"];
-type Project = Database["public"]["Tables"]["projects"]["Row"] & {
+type Project = ProjectRow & {
   written_reviews?: WrittenReview[] | null;
   phase_submissions?: { phase_number: number; submitted_at: string }[] | null;
 };

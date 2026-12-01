@@ -39,3 +39,7 @@
 - [x] Group numbering by area within each class with one continuous count; 10 tests pass, 45 real projects across 6 classes saved through the teacher screen and verified after reload, desktop/mobile checked.
 - [x] Reminder vanishes live for teammates (two-student check passed, 0.9s).
 - [x] Move "Integrantes e ferramentas do grupo" block to the top of the student project screen, right below the group name and notebook.
+- [x] Dra. Flow: shared group mentor chat (floating button, 4 shortcuts, teacher read-only); student verified ideas, refusal of ready text, deadline/FlowCoins, mock panel and reload on desktop/mobile; 280 tests pass, test data removed.
+- [ ] Verify the teacher's read-only Dra. Flow view and live arrival on a teammate's screen (needs a teacher session / second student).
+- [ ] Replace Dra. Flow's general bench-safety rules with the teacher's real fair rules once she provides them.
+- [x] Collapse "Responsáveis do grupo" at the top of the student project screen so the writing field moves up, mainly on phones.

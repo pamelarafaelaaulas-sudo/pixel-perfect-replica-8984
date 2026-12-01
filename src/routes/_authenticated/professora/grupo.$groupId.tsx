@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { PageHeader } from "@/components/page-header";
 import { GroupResponsibilities } from "@/components/group-responsibilities";
 import { GroupNotebook } from "@/components/group-notebook";
+import { DraFlow } from "@/components/dra-flow";
 import { groupNotebookQuery } from "@/lib/notebook-queries";
 import { DiaryApproval } from "@/components/diary-approval";
 import { PhaseTimeline } from "@/components/phase-timeline";
@@ -157,6 +158,7 @@ function TeacherGroupPage() {
           project && (
             <div className="flex flex-wrap gap-2">
             <GroupNotebook groupId={groupId} members={members} />
+            <DraFlow groupId={groupId} members={members} meId={null} />
             <ProjectDocxButton
               project={project}
               groupName={group.group_name}
