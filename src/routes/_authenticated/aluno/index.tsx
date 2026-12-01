@@ -16,9 +16,14 @@ import { fmtAgo } from "@/lib/format";
 import { AreaSelect, ProjectCodeTag } from "@/components/project-code";
 import { FairCountdown } from "@/components/fair-countdown";
 import { StudentAlerts } from "@/components/student-alerts";
+import { RouteLoadError } from "@/components/route-load-state";
 
 export const Route = createFileRoute("/_authenticated/aluno/")({
   staticData: { sitemap: false },
+  // Keep the recovery screen available even if the page's lazy import fails.
+  codeSplitGroupings: [["component"]],
+  errorComponent: RouteLoadError,
+  notFoundComponent: () => <p className="p-6 text-muted-foreground">Página não encontrada.</p>,
   head: () => ({
     meta: [
       { title: "Meus projetos — FECITI Flow" },

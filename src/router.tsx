@@ -1,6 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
+import { RouteLoadError, RouteLoadPending } from "./components/route-load-state";
 
 export const getRouter = () => {
   // Loader reads (ensureQueryData) do not retry by default, so one dropped
@@ -21,6 +22,8 @@ export const getRouter = () => {
     context: { queryClient },
     scrollRestoration: true,
     defaultPreloadStaleTime: 0,
+    defaultErrorComponent: RouteLoadError,
+    defaultPendingComponent: RouteLoadPending,
   });
 
   return router;
