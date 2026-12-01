@@ -4,7 +4,8 @@ import { Plus, UserRoundCheck, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { teacherRosterQuery } from "@/lib/queries";
-import { monitorAssignmentsQuery, monitorActivitiesQuery } from "@/lib/monitor-queries";
+import { monitorAssignmentsQuery, monitorActivitiesQuery, myMonitorsQuery } from "@/lib/monitor-queries";
+import { MonitorInvitesDialog } from "./monitor-invites";
 import { PageHeader } from "./page-header";
 import { Button } from "./ui/button";
 import { Label } from "./ui/label";
@@ -20,7 +21,11 @@ export function TeacherMonitors() {
   const { data: assignments } = useSuspenseQuery(monitorAssignmentsQuery);
   const { data: activities } = useSuspenseQuery(monitorActivitiesQuery());
   const groups = classes.flatMap((c) => c.groups.map((g) => ({ id: g.id, name: g.group_name, className: c.name })));
-  const students = [...new Map(classes.flatMap((c) => c.groups.flatMap((g) => g.group_members.map((m) => [m.student_id, { id: m.student_id, name: m.profiles?.name ?? "Aluno", className: c.name }] as const)))).values()];
+  const { data: invited } = useSuspenseQuery(myMonitorsQuery);
+  const students = [...new Map([
+    ...invited.map((m) => [m.monitor_id, { id: m.monitor_id, name: m.name, className: "Monitor convidado" }] as const),
+    ...classes.flatMap((c) => c.groups.flatMap((g) => g.group_members.map((m) => [m.student_id, { id: m.student_id, name: m.profiles?.name ?? "Aluno", className: c.name }] as const))),
+  ]).values()];
   const [studentId, setStudentId] = useState("");
   const [groupId, setGroupId] = useState("");
   const [year, setYear] = useState("none");
@@ -45,7 +50,7 @@ export function TeacherMonitors() {
     onError: (e: Error) => toast.error(e.message),
   });
   return <>
-    <PageHeader eyebrow="Professora mentora" title="Monitoria de pares" />
+    <PageHeader eyebrow="Professora mentora" title="Monitoria de pares" actions={<MonitorInvitesDialog />} />
     <Tabs defaultValue="tutors">
       <TabsList><TabsTrigger value="tutors">Tutorias</TabsTrigger><TabsTrigger value="validation">Validações · {activities.filter((a) => a.status === "pendente").length}</TabsTrigger><TabsTrigger value="checkins">Check-ins</TabsTrigger></TabsList>
       <TabsContent value="tutors" className="space-y-8 pt-4">

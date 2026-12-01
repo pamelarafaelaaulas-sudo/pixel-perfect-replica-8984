@@ -43,3 +43,7 @@
 - [ ] Verify the teacher's read-only Dra. Flow view and live arrival on a teammate's screen (needs a teacher session / second student).
 - [ ] Replace Dra. Flow's general bench-safety rules with the teacher's real fair rules once she provides them.
 - [x] Collapse "Responsáveis do grupo" at the top of the student project screen so the writing field moves up, mainly on phones.
+
+## Monitor por convite
+- [x] Convite de monitor gerado pela professora (código de uso único, como o de professora) e cadastro com esse código
+- [x] Monitor não lança notas oficiais, não aprova Ética/TCLE e não edita a Lojinha — só a professora (conferir no banco e testar)

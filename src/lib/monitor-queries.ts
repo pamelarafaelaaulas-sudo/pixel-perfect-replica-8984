@@ -42,4 +42,19 @@ export const monitorAssignmentsQuery = queryOptions({
     if (error) throw error;
     return data ?? [];
   },
+});export const monitorInvitesQuery = queryOptions({
+  queryKey: ["monitor", "invites"],
+  queryFn: async () => {
+    const { data, error } = await supabase.from("monitor_invites").select("id, code, used_by_name, used_at, created_at").order("created_at", { ascending: false });
+    if (error) throw error;
+    return data ?? [];
+  },
+});
+export const myMonitorsQuery = queryOptions({
+  queryKey: ["monitor", "enrolled"],
+  queryFn: async () => {
+    const { data, error } = await supabase.rpc("my_monitors");
+    if (error) throw error;
+    return data ?? [];
+  },
 });

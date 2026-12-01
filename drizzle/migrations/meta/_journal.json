@@ -463,6 +463,13 @@
       "when": 1796141956603,
       "tag": "0065_dra_flow_group_chat",
       "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1796143054253,
+      "tag": "0066_monitor_invites",
+      "breakpoints": true
     }
   ]
 }

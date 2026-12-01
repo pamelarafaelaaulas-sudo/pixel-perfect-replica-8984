@@ -1423,6 +1423,52 @@ export type Database = {
           },
         ]
       }
+      monitor_invites: {
+        Row: {
+          code: string
+          created_at: string
+          id: string
+          teacher_id: string
+          used_at: string | null
+          used_by: string | null
+          used_by_name: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          code?: string
+          created_at?: string
+          id?: string
+          teacher_id: string
+          used_at?: string | null
+          used_by?: string | null
+          used_by_name?: string | null
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          id?: string
+          teacher_id?: string
+          used_at?: string | null
+          used_by?: string | null
+          used_by_name?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "monitor_invites_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "monitor_invites_used_by_fkey"
+            columns: ["used_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       peer_evaluations: {
         Row: {
           created_at: string
@@ -2440,6 +2486,10 @@ export type Database = {
           submitted_at: string
         }[]
       }
+      consume_monitor_invite: {
+        Args: { _code: string; _user_id: string }
+        Returns: boolean
+      }
       consume_teacher_invite: {
         Args: { _code: string; _user_id: string }
         Returns: boolean
@@ -2568,6 +2618,14 @@ export type Database = {
         Args: { _member_id: string; _target_group_id: string }
         Returns: undefined
       }
+      my_monitors: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          email: string
+          monitor_id: string
+          name: string
+        }[]
+      }
       normalized_text: { Args: { _t: string }; Returns: string }
       phase_rule_problem: {
         Args: {
@@ -2603,6 +2661,7 @@ export type Database = {
         }
         Returns: string
       }
+      redeem_monitor_invite: { Args: { _code: string }; Returns: undefined }
       redeem_reward: { Args: { _item_id: string }; Returns: string }
       redeem_teacher_invite: { Args: { _code: string }; Returns: undefined }
       reference_is_missing: {

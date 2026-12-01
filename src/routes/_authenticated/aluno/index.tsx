@@ -116,6 +116,7 @@ function StudentHome() {
         <div className="space-y-6">
           {me?.isMonitor && <Button asChild variant="outline" className="w-full"><Link to="/monitor"><GraduationCap /> Minhas tutorias · Monitor (3ª série)</Link></Button>}
           <JoinClass defaultWhatsapp={me?.whatsapp ?? ""} />
+          {!me?.isMonitor && <RedeemMonitorInvite />}
           {memberships.length === 0 && <RedeemTeacherInvite />}
         </div>
       </div>
@@ -286,6 +287,48 @@ function JoinClass({ defaultWhatsapp }: { defaultWhatsapp: string }) {
           </form>
         </div>
       )}
+    </aside>
+  );
+}
+
+function RedeemMonitorInvite() {
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const [code, setCode] = useState("");
+  const redeem = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase.rpc("redeem_monitor_invite", { _code: code });
+      if (error) throw error;
+    },
+    onSuccess: async () => {
+      toast.success("Pronto! Agora você é monitor(a).");
+      await qc.fetchQuery({ ...meQuery, staleTime: 0 });
+      navigate({ to: "/monitor", replace: true });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  return (
+    <aside className="card-paper h-fit p-6">
+      <h2 className="mb-1 flex items-center gap-2 text-lg font-semibold">
+        <GraduationCap className="size-5 text-primary" /> É monitor(a)?
+      </h2>
+      <p className="mb-4 text-sm text-muted-foreground">
+        Se a professora te passou um código de monitor, digite aqui para abrir o painel das suas tutorias.
+      </p>
+      <form onSubmit={(e) => { e.preventDefault(); redeem.mutate(); }} className="flex gap-2">
+        <Input
+          value={code}
+          onChange={(e) => setCode(e.target.value.toUpperCase())}
+          placeholder="EX.: 1A2B3C4D"
+          maxLength={8}
+          className="font-mono uppercase tracking-widest"
+          aria-label="Código de convite de monitor"
+          required
+        />
+        <Button variant="outline" disabled={redeem.isPending}>
+          Usar
+        </Button>
+      </form>
     </aside>
   );
 }

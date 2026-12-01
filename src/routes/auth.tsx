@@ -39,7 +39,9 @@ function AuthPage() {
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState<"signin" | "signup" | "forgot">("signin");
   const [sentTo, setSentTo] = useState<string | null>(null);
-  const [isTeacher, setIsTeacher] = useState(false);
+  const [inviteKind, setInviteKind] = useState<"none" | "teacher" | "monitor">("none");
+  const isTeacher = inviteKind === "teacher";
+  const isMonitor = inviteKind === "monitor";
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -71,20 +73,20 @@ function AuthPage() {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     const email = String(f.get("email"));
-    const invite = isTeacher ? String(f.get("invite") ?? "").trim().toUpperCase() : "";
+    const invite = inviteKind !== "none" ? String(f.get("invite") ?? "").trim().toUpperCase() : "";
     setBusy(true);
     const { data, error } = await supabase.auth.signUp({
       email,
       password: String(f.get("password")),
       options: {
         emailRedirectTo: window.location.origin + "/painel",
-        data: { name: String(f.get("name")).trim(), ...(invite ? { teacher_invite: invite } : {}) },
+        data: { name: String(f.get("name")).trim(), ...(invite ? (isMonitor ? { monitor_invite: invite } : { teacher_invite: invite }) : {}) },
       },
     });
     setBusy(false);
     if (error) {
       if (invite && /database error/i.test(error.message)) {
-        toast.error("Código de professora inválido ou já usado. Peça um novo código.");
+        toast.error(isMonitor ? "Código de monitor inválido ou já usado. Peça um novo código à professora." : "Código de professora inválido ou já usado. Peça um novo código.");
         return;
       }
       toast.error(translateError(error.message));
@@ -205,10 +207,14 @@ function AuthPage() {
                     <p className="text-xs text-muted-foreground">Mínimo de 6 caracteres, sem obrigação de símbolos.</p>
                   </div>
                   <label className="flex cursor-pointer items-center gap-2 text-sm">
-                    <Checkbox checked={isTeacher} onCheckedChange={(v) => setIsTeacher(v === true)} />
+                    <Checkbox checked={isTeacher} onCheckedChange={(v) => setInviteKind(v === true ? "teacher" : "none")} />
                     Sou professora e tenho um código de convite
                   </label>
-                  {isTeacher && (
+                  <label className="flex cursor-pointer items-center gap-2 text-sm">
+                    <Checkbox checked={isMonitor} onCheckedChange={(v) => setInviteKind(v === true ? "monitor" : "none")} />
+                    Sou monitor(a) e tenho um código de convite
+                  </label>
+                  {inviteKind !== "none" && (
                     <div className="space-y-2">
                       <Label htmlFor="invite">Código de convite</Label>
                       <Input
@@ -219,7 +225,7 @@ function AuthPage() {
                         className="font-mono uppercase tracking-widest"
                         required
                       />
-                      <p className="text-xs text-muted-foreground">Peça o código a uma professora que já usa o app.</p>
+                      <p className="text-xs text-muted-foreground">{isMonitor ? "Peça o código à professora que vai orientar sua monitoria." : "Peça o código a uma professora que já usa o app."}</p>
                     </div>
                   )}
                   <Button className="w-full" disabled={busy}>

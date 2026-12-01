@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { TeacherMonitors } from "@/components/teacher-monitors";
 import { teacherRosterQuery } from "@/lib/queries";
-import { monitorActivitiesQuery, monitorAssignmentsQuery } from "@/lib/monitor-queries";
+import { monitorActivitiesQuery, monitorAssignmentsQuery, myMonitorsQuery } from "@/lib/monitor-queries";
 
 export const Route = createFileRoute("/_authenticated/professora/monitores")({
   staticData: { sitemap: false },
@@ -13,7 +13,7 @@ export const Route = createFileRoute("/_authenticated/professora/monitores")({
     { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
   ] }),
   loader: ({ context }) => Promise.all([
-    context.queryClient.ensureQueryData(teacherRosterQuery), context.queryClient.ensureQueryData(monitorAssignmentsQuery), context.queryClient.ensureQueryData(monitorActivitiesQuery()),
+    context.queryClient.ensureQueryData(teacherRosterQuery), context.queryClient.ensureQueryData(monitorAssignmentsQuery), context.queryClient.ensureQueryData(monitorActivitiesQuery()), context.queryClient.ensureQueryData(myMonitorsQuery),
   ]),
   component: TeacherMonitors,
 });
