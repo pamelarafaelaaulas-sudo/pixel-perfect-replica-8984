@@ -240,6 +240,7 @@ function StudentProjectPage() {
       return editDraft(current, key, v as Draft[typeof key], false);
     }),
     () => { void qc.invalidateQueries({ queryKey: ["group", groupId] }); },
+    () => { void qc.invalidateQueries({ queryKey: ["checkins", groupId] }); },
   );
   // Untouched fields follow the saved copy unless an online teammate is still typing them,
   // so text a teammate abandoned (or a missed update) cannot keep delivery blocked.
@@ -316,7 +317,7 @@ function StudentProjectPage() {
 
   return (
     <>
-      <CheckinReminder groupId={groupId} />
+      <CheckinReminder groupId={groupId} onDone={live.notifyCheckin} />
       <Link to="/aluno" className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeft className="size-4" /> Meus projetos
       </Link>
@@ -327,6 +328,53 @@ function StudentProjectPage() {
         </div>
         <GroupNotebook groupId={groupId} members={members} editable />
       </header>
+      <div className="mb-4 space-y-3" data-testid="group-tools">
+          <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            {project.area_code ? (
+              <ProjectCodeTag area={project.area_code} classLabel={cls.code_label} seq={project.code_number} className="text-sm" />
+            ) : (
+              <span className="inline-flex items-center gap-2 text-sm">
+                Escolha a área para gerar o código do projeto:
+                <ProjectAreaPicker projectId={project.id} groupId={groupId} value={null} />
+              </span>
+            )}
+            {members.map((m) => (
+              <a
+                key={m.id}
+                href={whatsappLink(m.whatsapp)}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 text-sm hover:text-primary"
+              >
+                <MessageCircle className="size-3.5" /> {m.profiles?.name}
+                {m.student_id === me?.id && " (você)"}
+              </a>
+            ))}
+          </span>
+          <div className="flex flex-wrap gap-2">
+            <ProjectDocxButton
+              project={project}
+              groupName={group.group_name}
+              authors={members.map((m) => m.profiles?.name ?? "").filter(Boolean)}
+              cls={cls}
+            />
+            <ProjectDocxButton
+              kind="plan"
+              project={project}
+              groupName={group.group_name}
+              authors={members.map((m) => m.profiles?.name ?? "").filter(Boolean)}
+              cls={cls}
+            />
+            {members.length > 1 && (
+              <Button asChild variant="outline">
+                <Link to="/aluno/avaliacao/$groupId" params={{ groupId }}>
+                  <Star /> Avaliar colegas
+                </Link>
+              </Button>
+            )}
+          </div>
+            <GroupResponsibilities groupId={groupId} members={members} editable />
+      </div>
 
       {live.peers.length > 0 && (
         <div className="mb-3 flex flex-wrap items-center gap-2 rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-sm">
@@ -589,56 +637,9 @@ function StudentProjectPage() {
           <Fold title="Todas as etapas e prazos">
             <PhaseTimeline phases={lateness.phases} active={selected} onSelect={setSelected} />
           </Fold>
-          <Fold title="Integrantes e ferramentas do grupo">
-          <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            {project.area_code ? (
-              <ProjectCodeTag area={project.area_code} classLabel={cls.code_label} seq={project.code_number} className="text-sm" />
-            ) : (
-              <span className="inline-flex items-center gap-2 text-sm">
-                Escolha a área para gerar o código do projeto:
-                <ProjectAreaPicker projectId={project.id} groupId={groupId} value={null} />
-              </span>
-            )}
-            {members.map((m) => (
-              <a
-                key={m.id}
-                href={whatsappLink(m.whatsapp)}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 text-sm hover:text-primary"
-              >
-                <MessageCircle className="size-3.5" /> {m.profiles?.name}
-                {m.student_id === me?.id && " (você)"}
-              </a>
-            ))}
-          </span>
-          <div className="flex flex-wrap gap-2">
-            <ProjectDocxButton
-              project={project}
-              groupName={group.group_name}
-              authors={members.map((m) => m.profiles?.name ?? "").filter(Boolean)}
-              cls={cls}
-            />
-            <ProjectDocxButton
-              kind="plan"
-              project={project}
-              groupName={group.group_name}
-              authors={members.map((m) => m.profiles?.name ?? "").filter(Boolean)}
-              cls={cls}
-            />
-            {members.length > 1 && (
-              <Button asChild variant="outline">
-                <Link to="/aluno/avaliacao/$groupId" params={{ groupId }}>
-                  <Star /> Avaliar colegas
-                </Link>
-              </Button>
-            )}
-          </div>
-            <GroupResponsibilities groupId={groupId} members={members} editable />
-          </Fold>
           <Fold title="Credenciamento da feira"><StudentFairCard groupId={groupId} /></Fold>
           <Fold title="Diário de bordo"><DiaryCard groupId={groupId} studentId={me?.id ?? ""} /></Fold>
-          <Fold title="Check-in semanal e monitoria"><GroupCheckin groupId={groupId} editable /></Fold>
+          <Fold title="Check-in semanal e monitoria"><GroupCheckin groupId={groupId} editable onDone={live.notifyCheckin} /></Fold>
           <Fold title="Participação em feiras externas"><ExternalFairsCard
             projectId={project.id}
             groupId={groupId}

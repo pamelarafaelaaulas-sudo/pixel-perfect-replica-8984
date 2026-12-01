@@ -38,11 +38,11 @@ export function CheckinForm({ groupId, idPrefix = "checkin", onDone }: { groupId
   </form>;
 }
 
-export function GroupCheckin({ groupId, editable = false }: { groupId: string; editable?: boolean }) {
+export function GroupCheckin({ groupId, editable = false, onDone }: { groupId: string; editable?: boolean; onDone?: () => void }) {
   const checkins = useQuery(checkinsQuery(groupId));
   const activities = useQuery(monitorActivitiesQuery(groupId));
   return <div className="space-y-5">
-    {editable && <CheckinForm groupId={groupId} />}
+    {editable && <CheckinForm groupId={groupId} {...(onDone ? { onDone } : {})} />}
     {checkins.error && <p className="text-destructive">Não foi possível carregar os check-ins.</p>}
     {(checkins.data ?? []).map((c) => <article key={c.id} className="space-y-2 border-b border-border pb-4 text-sm">
       <p className="flex items-center gap-2 font-medium"><ClipboardCheck className="size-4 text-success" /> Semana de {c.week_start.split("-").reverse().join("/")}</p>

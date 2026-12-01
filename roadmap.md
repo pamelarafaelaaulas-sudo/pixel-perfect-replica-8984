@@ -37,3 +37,5 @@
 - [x] Show internal and interclass scoreboards; teacher's 64 saved scoreboard rows verified on desktop/mobile, with no scores returned and no runtime errors.
 - [ ] Verify student scoreboards using a student's session; teacher session only available in this check.
 - [x] Group numbering by area within each class with one continuous count; 10 tests pass, 45 real projects across 6 classes saved through the teacher screen and verified after reload, desktop/mobile checked.
+- [x] Reminder vanishes live for teammates (two-student check passed, 0.9s).
+- [x] Move "Integrantes e ferramentas do grupo" block to the top of the student project screen, right below the group name and notebook.

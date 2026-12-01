@@ -7,9 +7,9 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTr
 import { CheckinForm } from "./group-checkin";
 
 /** Floating reminder shown only while the team has no check-in for the current week. */
-export function CheckinReminder({ groupId }: { groupId: string }) {
+export function CheckinReminder({ groupId, onDone }: { groupId: string; onDone?: () => void }) {
   const [open, setOpen] = useState(false);
-  // Polling lets the reminder vanish for teammates soon after one of them registers.
+  // Teammates are told live through `onDone`; polling is only the fallback for a missed message.
   const { data } = useQuery({ ...checkinsQuery(groupId), refetchInterval: 30000 });
   if (!data || (!open && !checkinPending(data))) return null;
   return (
@@ -33,7 +33,7 @@ export function CheckinReminder({ groupId }: { groupId: string }) {
           <SheetDescription>Leva 1 minuto. Um registro por equipe a cada semana.</SheetDescription>
         </SheetHeader>
         <div className="mt-4">
-          <CheckinForm groupId={groupId} idPrefix="reminder-checkin" onDone={() => setOpen(false)} />
+          <CheckinForm groupId={groupId} idPrefix="reminder-checkin" onDone={() => { setOpen(false); onDone?.(); }} />
         </div>
       </SheetContent>
     </Sheet>

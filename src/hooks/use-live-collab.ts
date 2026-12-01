@@ -10,6 +10,7 @@ export function useLiveCollab(
   me: { id: string; name: string } | null,
   onRemote: (field: string, value: unknown) => void,
   onSaved?: () => void,
+  onCheckin?: () => void,
 ) {
   const [peers, setPeers] = useState<LivePeer[]>([]);
   // Field -> teammate whose unsaved typing it shows; cleared when that teammate saves.
@@ -22,6 +23,8 @@ export function useLiveCollab(
   remote.current = onRemote;
   const saved = useRef(onSaved);
   saved.current = onSaved;
+  const checkin = useRef(onCheckin);
+  checkin.current = onCheckin;
   const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
 
   useEffect(() => {
@@ -51,6 +54,7 @@ export function useLiveCollab(
         setOwners((o) => Object.fromEntries(Object.entries(o).filter(([, owner]) => !!from && owner !== from)));
         saved.current?.();
       })
+      .on("broadcast", { event: "checkin" }, () => checkin.current?.())
       .subscribe(async (status) => {
         if (status === "SUBSCRIBED") await channel.track({ userId: me.id, name: me.name, field: field.current });
       });
@@ -84,11 +88,16 @@ export function useLiveCollab(
     void chan.current?.send({ type: "broadcast", event: "saved", payload: { from: meId.current } });
   }, []);
 
+  /** Tell teammates the weekly check-in was registered, so their reminder goes away at once. */
+  const notifyCheckin = useCallback(() => {
+    void chan.current?.send({ type: "broadcast", event: "checkin", payload: { from: meId.current } });
+  }, []);
+
   /** Fields showing unsaved text of a teammate who is still online. */
   const held = useMemo(
     () => Object.keys(owners).filter((f) => peers.some((p) => p.userId === owners[f])),
     [owners, peers],
   );
 
-  return { peers, focus, send, editingBy, notifySaved, held };
+  return { peers, focus, send, editingBy, notifySaved, notifyCheckin, held };
 }
