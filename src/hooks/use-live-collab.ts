@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -12,6 +12,10 @@ export function useLiveCollab(
   onSaved?: () => void,
 ) {
   const [peers, setPeers] = useState<LivePeer[]>([]);
+  // Field -> teammate whose unsaved typing it shows; cleared when that teammate saves.
+  const [owners, setOwners] = useState<Record<string, string>>({});
+  const meId = useRef(me?.id);
+  meId.current = me?.id;
   const chan = useRef<RealtimeChannel | null>(null);
   const field = useRef<string | null>(null);
   const remote = useRef(onRemote);
@@ -35,10 +39,18 @@ export function useLiveCollab(
         );
       })
       .on("broadcast", { event: "edit" }, ({ payload }) => {
-        const p = payload as { field?: string; value?: unknown };
-        if (p.field) remote.current(p.field, p.value);
+        const p = payload as { field?: string; value?: unknown; from?: string };
+        if (!p.field) return;
+        const f = p.field;
+        const from = p.from ?? "";
+        setOwners((o) => (o[f] === from ? o : { ...o, [f]: from }));
+        remote.current(f, p.value);
       })
-      .on("broadcast", { event: "saved" }, () => saved.current?.())
+      .on("broadcast", { event: "saved" }, ({ payload }) => {
+        const from = (payload as { from?: string }).from;
+        setOwners((o) => Object.fromEntries(Object.entries(o).filter(([, owner]) => !!from && owner !== from)));
+        saved.current?.();
+      })
       .subscribe(async (status) => {
         if (status === "SUBSCRIBED") await channel.track({ userId: me.id, name: me.name, field: field.current });
       });
@@ -63,14 +75,20 @@ export function useLiveCollab(
   const send = useCallback((f: string, value: unknown) => {
     clearTimeout(timers.current[f]);
     timers.current[f] = setTimeout(() => {
-      void chan.current?.send({ type: "broadcast", event: "edit", payload: { field: f, value } });
+      void chan.current?.send({ type: "broadcast", event: "edit", payload: { field: f, value, from: meId.current } });
     }, 150);
   }, []);
 
   const editingBy = useCallback((f: string) => peers.find((p) => p.field === f) ?? null, [peers]);
   const notifySaved = useCallback(() => {
-    void chan.current?.send({ type: "broadcast", event: "saved", payload: {} });
+    void chan.current?.send({ type: "broadcast", event: "saved", payload: { from: meId.current } });
   }, []);
 
-  return { peers, focus, send, editingBy, notifySaved };
+  /** Fields showing unsaved text of a teammate who is still online. */
+  const held = useMemo(
+    () => Object.keys(owners).filter((f) => peers.some((p) => p.userId === owners[f])),
+    [owners, peers],
+  );
+
+  return { peers, focus, send, editingBy, notifySaved, held };
 }

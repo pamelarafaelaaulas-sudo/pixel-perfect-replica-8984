@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { acknowledgeDraft, createCollaborativeDraft, editDraft, localAddedCharacters, localDraftFields } from "./collaborative-draft";
+import { followSaved, acknowledgeDraft, createCollaborativeDraft, editDraft, localAddedCharacters, localDraftFields } from "./collaborative-draft";
 
 describe("local contribution ownership", () => {
   it("peer text is visible but cannot be saved or credited as local", () => {
@@ -35,5 +35,20 @@ describe("local contribution ownership", () => {
     const remote = editDraft(createCollaborativeDraft({ text: "" }), "text", "Ana", false);
     const local = editDraft(remote, "text", "Ana Bia", true);
     expect(localDraftFields(editDraft(local, "text", "Ana", true))).toEqual([]);
+  });
+  it("drops a teammate's abandoned text once they are gone, keeping local work", () => {
+    const saved = { text: "", title: "" };
+    const remote = editDraft(createCollaborativeDraft(saved), "text", "Texto da Ana", false);
+    const mine = editDraft(remote, "title", "Título da Bia", true);
+    expect(followSaved(mine, saved, ["text"])).toBe(mine);
+    const synced = followSaved(mine, saved, []);
+    expect(synced.values).toEqual({ text: "", title: "Título da Bia" });
+    expect(localDraftFields(synced)).toEqual(["title"]);
+  });
+  it("picks up text saved elsewhere without marking it as local", () => {
+    const stale = createCollaborativeDraft({ text: "" });
+    const synced = followSaved(stale, { text: "Salvo pela Ana" }, []);
+    expect(synced.values.text).toBe("Salvo pela Ana");
+    expect(localDraftFields(synced)).toEqual([]);
   });
 });

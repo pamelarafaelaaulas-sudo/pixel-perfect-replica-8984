@@ -37,7 +37,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { useLiveCollab } from "@/hooks/use-live-collab";
-import { acknowledgeDraft, createCollaborativeDraft, editDraft, localAddedCharacters, localDraftFields } from "@/lib/collaborative-draft";
+import { acknowledgeDraft, createCollaborativeDraft, editDraft, followSaved, localAddedCharacters, localDraftFields } from "@/lib/collaborative-draft";
 import { cn } from "@/lib/utils";
 import type { Database } from "@/integrations/supabase/types";
 import { aiSuggestionsForGroupQuery, diaryGradesQuery, groupDetailQuery, meQuery } from "@/lib/queries";
@@ -240,6 +240,14 @@ function StudentProjectPage() {
     }),
     () => { void qc.invalidateQueries({ queryKey: ["group", groupId] }); },
   );
+  // Untouched fields follow the saved copy unless an online teammate is still typing them,
+  // so text a teammate abandoned (or a missed update) cannot keep delivery blocked.
+  const heldKey = live.held.join("|");
+  const saving = saveMutation.isPending;
+  useEffect(() => {
+    if (!saved || saving) return;
+    setEditor((current) => current ? followSaved(current, saved, heldKey ? (heldKey.split("|") as (keyof Draft)[]) : []) : current);
+  }, [saved, heldKey, saving]);
 
   if (!group || !group.classes || !project || !draft) return null;
   const cls = group.classes;

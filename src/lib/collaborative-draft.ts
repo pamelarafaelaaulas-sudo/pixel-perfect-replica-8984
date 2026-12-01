@@ -36,6 +36,23 @@ export function acknowledgeDraft<T extends object>(
   return { ...state, baselines };
 }
 
+/**
+ * Fields the user is not editing follow the saved copy, except those `held` by an online
+ * teammate's unsaved typing; abandoned or stale peer text must never block delivery.
+ */
+export function followSaved<T extends object>(
+  state: CollaborativeDraft<T>, saved: T, held: readonly (keyof T)[],
+): CollaborativeDraft<T> {
+  const values = { ...state.values };
+  let changed = false;
+  for (const key of Object.keys(saved) as (keyof T)[]) {
+    if (key in state.baselines || held.includes(key) || equal(values[key], saved[key])) continue;
+    values[key] = saved[key];
+    changed = true;
+  }
+  return changed ? { ...state, values } : state;
+}
+
 export function localAddedCharacters<T extends object>(
   state: CollaborativeDraft<T>, key: keyof T, size: (value: T[keyof T]) => number,
 ): number {

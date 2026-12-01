@@ -1,3 +1,4 @@
+- [x] Release delivery when a teammate leaves with unsaved live text or the screen is stale: untouched fields follow the saved copy; two authenticated students verified, temporary group removed.
 - [x] Implement peer-monitor assignments, restricted workspace, weekly check-ins and teacher session/review validation, private diary audio and Fundamental I scribe media.
 - [x] Integrate exactly-once 20 FlowCoin mentorship credits and monitor shop access; validated repeat-safe credits and redemption balance readback.
 - [x] Verify teacher assignment, monitor review, validation, wallet, non-member assigned read, unassigned denial, grading/catalog/credit write denial, photo/audio persistence and revocation on mobile/desktop; 22 tests pass, temporary data removed.
