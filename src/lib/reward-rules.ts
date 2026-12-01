@@ -17,3 +17,11 @@ export function physicalRewardLimitReached(orders: readonly { item_category: str
 }
 
 export const rewardPoints = (points: number) => points.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+
+// Mirrors SQL triggers credit_checkin_coins / credit_diary_coins: every team member gets these once per week / per diary date.
+export const ACTIVITY_COINS = { checkin: 10, diario: 15 } as const;
+
+/** FlowCoins a team's activity log yields per member: one credit per distinct (kind, date), however many records share it. */
+export function activityCoins(records: readonly { kind: keyof typeof ACTIVITY_COINS; date: string }[]) {
+  return [...new Set(records.map((r) => `${r.kind}|${r.date}`))].reduce((sum, key) => sum + ACTIVITY_COINS[key.split("|")[0] as keyof typeof ACTIVITY_COINS], 0);
+}

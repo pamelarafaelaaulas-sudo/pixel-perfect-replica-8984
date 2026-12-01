@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ClipboardCheck, Send } from "lucide-react";
 import { toast } from "sonner";
+import { ACTIVITY_COINS } from "@/lib/reward-rules";
 import { supabase } from "@/integrations/supabase/client";
 import { checkinsQuery, monitorActivitiesQuery } from "@/lib/monitor-queries";
 import { Button } from "@/components/ui/button";
@@ -20,7 +21,7 @@ export function CheckinForm({ groupId, idPrefix = "checkin", onDone }: { groupId
       const { error } = await supabase.rpc("submit_group_checkin", { _group_id: groupId, _progress: progress, _blocker: blocker, _next_step: nextStep });
       if (error) throw error;
     },
-    onSuccess: async () => { toast.success("Check-in semanal registrado"); setProgress(""); setBlocker(""); setNextStep(""); await qc.invalidateQueries({ queryKey: ["checkins", groupId] }); onDone?.(); },
+    onSuccess: async () => { toast.success(`Check-in semanal registrado · +${ACTIVITY_COINS.checkin} FlowCoins para cada integrante`); void qc.invalidateQueries({ queryKey: ["rewards"] }); setProgress(""); setBlocker(""); setNextStep(""); await qc.invalidateQueries({ queryKey: ["checkins", groupId] }); onDone?.(); },
     onError: (e: Error) => {
       const duplicate = e.message.includes("duplicate");
       toast.error(duplicate ? "A equipe já registrou o check-in desta semana." : e.message);

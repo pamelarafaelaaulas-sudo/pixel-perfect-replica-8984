@@ -14,6 +14,45 @@ export type Database = {
   }
   public: {
     Tables: {
+      activity_credits: {
+        Row: {
+          created_at: string
+          group_id: string
+          kind: string
+          points: number
+          ref_date: string
+          student_id: string
+          teacher_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          group_id: string
+          kind: string
+          points: number
+          ref_date: string
+          student_id: string
+          teacher_id: string
+        }
+        Update: {
+          created_at?: string
+          group_id?: string
+          kind?: string
+          points?: number
+          ref_date?: string
+          student_id?: string
+          teacher_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "activity_credits_student_id_teacher_id_fkey"
+            columns: ["student_id", "teacher_id"]
+            isOneToOne: false
+            referencedRelation: "reward_wallets"
+            referencedColumns: ["student_id", "teacher_id"]
+          },
+        ]
+      }
       ai_evaluations: {
         Row: {
           created_at: string
@@ -2505,6 +2544,15 @@ export type Database = {
           _whatsapp: string
         }
         Returns: string
+      }
+      credit_team_activity: {
+        Args: {
+          _group_id: string
+          _kind: string
+          _points: number
+          _ref_date: string
+        }
+        Returns: undefined
       }
       delete_group: { Args: { _group_id: string }; Returns: undefined }
       deliver_reward: { Args: { _order_id: string }; Returns: undefined }

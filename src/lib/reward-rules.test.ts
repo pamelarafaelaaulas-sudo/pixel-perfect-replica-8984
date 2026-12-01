@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canRedeem, orderMonth, physicalRewardLimitReached, rewardBalance } from "./reward-rules";
+import { activityCoins, canRedeem, orderMonth, physicalRewardLimitReached, rewardBalance } from "./reward-rules";
 
 describe("individual reward wallets", () => {
   it("each student spends only their own balance", () => {
@@ -32,5 +32,17 @@ describe("individual reward wallets", () => {
     const orders = [{ item_category: "objeto", created_at: "2026-11-20T12:00:00Z" }];
     expect(physicalRewardLimitReached(orders, "2026-12-01T03:59:59Z")).toBe(true);
     expect(physicalRewardLimitReached(orders, "2026-12-01T04:00:00Z")).toBe(false);
+  });
+  it("an on-time weekly check-in gives 10 FlowCoins", () => {
+    expect(activityCoins([{ kind: "checkin", date: "2026-11-30" }])).toBe(10);
+  });
+  it("a complete diary record gives 15 FlowCoins", () => {
+    expect(activityCoins([{ kind: "diario", date: "2026-12-01" }])).toBe(15);
+  });
+  it("repeated records for the same week or day are credited once", () => {
+    expect(activityCoins([
+      { kind: "diario", date: "2026-12-01" }, { kind: "diario", date: "2026-12-01" },
+      { kind: "diario", date: "2026-12-02" }, { kind: "checkin", date: "2026-11-30" },
+    ])).toBe(40);
   });
 });

@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BookOpen, Camera, CalendarDays, Loader2, NotebookPen, Plus, Save } from "lucide-react";
 import { toast } from "sonner";
+import { ACTIVITY_COINS } from "@/lib/reward-rules";
 import { format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { supabase } from "@/integrations/supabase/client";
@@ -146,12 +147,13 @@ export function DiaryEntryForm({ groupId, studentId }: { groupId: string; studen
       if (error) throw error;
     },
     onSuccess: () => {
-      toast.success("Foto do diário enviada");
+      toast.success(`Foto do diário enviada · o primeiro registro de cada dia rende +${ACTIVITY_COINS.diario} FlowCoins para cada integrante`);
       setFile(null);
       setAudio(null);
       setInputKey((k) => k + 1);
       setDate(diaryToday());
       qc.invalidateQueries({ queryKey: ["diary", "entries", groupId] });
+      qc.invalidateQueries({ queryKey: ["rewards"] });
     },
     onError: (e: Error) => toast.error(e.message),
   });
