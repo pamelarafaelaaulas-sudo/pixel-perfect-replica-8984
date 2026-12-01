@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { rewardShopQuery } from "@/lib/reward-queries";
-import { canRedeem, orderMonth, rewardPoints } from "@/lib/reward-rules";
+import { canRedeem, orderMonth, physicalRewardLimitReached, rewardPoints } from "@/lib/reward-rules";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -28,6 +28,7 @@ export function RewardShop({ userId, teacher = false }: { userId: string; teache
   const selectedTeacher = teacherFilter || data.wallets[0]?.teacher_id || "";
   const wallet = data.wallets.find((w) => w.teacher_id === selectedTeacher);
   const items = data.items.filter((i) => teacher || i.teacher_id === selectedTeacher);
+  const physicalLimit = physicalRewardLimitReached(data.orders.filter((o) => o.student_id === userId), new Date());
   const refresh = () => qc.invalidateQueries({ queryKey: ["rewards"] });
   const redeem = useMutation({
     mutationFn: async (id: string) => {
@@ -35,7 +36,7 @@ export function RewardShop({ userId, teacher = false }: { userId: string; teache
       if (result.error) throw result.error;
     },
     onSuccess: async () => { setConfirm(null); await refresh(); toast.success("Pedido confirmado! Entrega na última aula do mês."); },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => { void refresh(); toast.error(e.message); },
   });
   const deliver = useMutation({
     mutationFn: async (id: string) => {
@@ -59,7 +60,8 @@ export function RewardShop({ userId, teacher = false }: { userId: string; teache
 
   return <div className="space-y-8">
     <div className="flex flex-wrap items-center gap-3 border-y border-border bg-highlight/20 px-4 py-3 text-sm">
-      <PackageCheck className="size-5 text-primary" /> Entrega presencial na última aula de cada mês.
+      <PackageCheck className="size-5 shrink-0 text-primary" />
+      <div>Entrega presencial na última aula de cada mês.<p className="text-muted-foreground">Limite: 1 resgate de item físico por aluno por mês. Serviços não entram no limite.</p>{!teacher && physicalLimit && <p className="mt-1 font-medium">Seu resgate físico deste mês já foi utilizado.</p>}</div>
     </div>
     {!teacher && <section className="flex flex-wrap items-end justify-between gap-5 border-b border-border pb-6">
       <div><p className="flex items-center gap-2 text-sm text-muted-foreground"><Wallet className="size-4" /> Seu saldo de FlowCoins</p><p className="mt-2 text-4xl font-semibold text-primary">{rewardPoints(wallet?.balance ?? 0)} <span className="text-lg">FlowCoins</span></p></div>
@@ -76,7 +78,7 @@ export function RewardShop({ userId, teacher = false }: { userId: string; teache
           <div className="flex flex-wrap items-center gap-2"><Badge variant="secondary">{item.category === "serviço" ? "Serviço" : "Objeto"}</Badge>{!item.active && <Badge variant="outline">Pausado</Badge>}</div>
           <h3 className="mt-3 break-words text-xl font-semibold">{item.name}</h3><p className="mt-2 flex-1 whitespace-pre-wrap break-words text-sm text-muted-foreground">{item.description}</p>
           <p className="my-4 text-lg font-semibold text-primary">{rewardPoints(item.cost)} FlowCoins</p>
-          {teacher ? <div className="flex flex-wrap gap-2"><Button variant="outline" size="sm" onClick={() => setEditing(item)}><Pencil /> Editar</Button><Button variant="ghost" size="sm" disabled={toggle.isPending} onClick={() => toggle.mutate(item)}>{item.active ? "Pausar" : "Publicar"}</Button></div> : <Button disabled={redeem.isPending || !canRedeem(wallet?.balance ?? 0, item.cost)} onClick={() => setConfirm(item)}><ShoppingBag /> {canRedeem(wallet?.balance ?? 0, item.cost) ? "Resgatar" : "Saldo insuficiente"}</Button>}
+          {teacher ? <div className="flex flex-wrap gap-2"><Button variant="outline" size="sm" onClick={() => setEditing(item)}><Pencil /> Editar</Button><Button variant="ghost" size="sm" disabled={toggle.isPending} onClick={() => toggle.mutate(item)}>{item.active ? "Pausar" : "Publicar"}</Button></div> : <Button disabled={redeem.isPending || (item.category === "objeto" && physicalLimit) || !canRedeem(wallet?.balance ?? 0, item.cost)} onClick={() => setConfirm(item)}><ShoppingBag /> {item.category === "objeto" && physicalLimit ? "Limite mensal atingido" : canRedeem(wallet?.balance ?? 0, item.cost) ? "Resgatar" : "Saldo insuficiente"}</Button>}
         </article>)}</div>
       </TabsContent>
       <TabsContent value="orders" className="mt-6 space-y-5">

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canRedeem, orderMonth, rewardBalance } from "./reward-rules";
+import { canRedeem, orderMonth, physicalRewardLimitReached, rewardBalance } from "./reward-rules";
 
 describe("individual reward wallets", () => {
   it("each student spends only their own balance", () => {
@@ -19,5 +19,18 @@ describe("individual reward wallets", () => {
   it("monthly order filtering follows Cuiaba's date", () => {
     expect(orderMonth("2026-12-01T02:00:00Z")).toBe("2026-11");
     expect(orderMonth("2026-12-01T05:00:00Z")).toBe("2026-12");
+  });
+  it("limits each student to one physical redemption per month", () => {
+    const date = "2026-12-10T12:00:00Z";
+    expect(physicalRewardLimitReached([], date)).toBe(false);
+    expect(physicalRewardLimitReached([{ item_category: "objeto", created_at: "2026-12-01T05:00:00Z" }], date)).toBe(true);
+  });
+  it("does not count services toward the physical limit", () => {
+    expect(physicalRewardLimitReached([{ item_category: "serviço", created_at: "2026-12-01T05:00:00Z" }], "2026-12-10T12:00:00Z")).toBe(false);
+  });
+  it("renews the allowance at the next month in Cuiaba", () => {
+    const orders = [{ item_category: "objeto", created_at: "2026-11-20T12:00:00Z" }];
+    expect(physicalRewardLimitReached(orders, "2026-12-01T03:59:59Z")).toBe(true);
+    expect(physicalRewardLimitReached(orders, "2026-12-01T04:00:00Z")).toBe(false);
   });
 });
