@@ -46,11 +46,11 @@ function StudentHome() {
         description="Aqui ficam os projetos dos seus grupos. Para entrar numa turma nova, use o código que a professora passou."
       />
 
-      <Button asChild variant="highlight" className="mb-6 w-full"><Link to="/aluno/lojinha"><ShoppingBag /> Lojinha · meus FlowCoins e recompensas</Link></Button>
-
       <FairCountdown
         classes={memberships.flatMap((m) => (m.groups?.classes ? [m.groups.classes] : []))}
       />
+
+      <Button asChild variant="highlight" className="mb-6 w-full"><Link to="/aluno/lojinha"><ShoppingBag /> Lojinha · meus FlowCoins e recompensas</Link></Button>
 
       {memberships.map((m) => m.groups && <StudentAlerts key={m.id} groupId={m.groups.id} />)}
 
