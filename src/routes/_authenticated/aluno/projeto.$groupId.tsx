@@ -12,6 +12,7 @@ import { StudentPhaseNavigation } from "@/components/student-phase-navigation";
 import { GroupResponsibilities } from "@/components/group-responsibilities";
 import { GroupNotebook } from "@/components/group-notebook";
 import { GroupCheckin } from "@/components/group-checkin";
+import { CheckinReminder } from "@/components/checkin-reminder";
 import { groupNotebookQuery } from "@/lib/notebook-queries";
 import { PhaseTimeline } from "@/components/phase-timeline";
 import { AiFeedback } from "@/components/ai-feedback";
@@ -315,6 +316,7 @@ function StudentProjectPage() {
 
   return (
     <>
+      <CheckinReminder groupId={groupId} />
       <Link to="/aluno" className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeft className="size-4" /> Meus projetos
       </Link>

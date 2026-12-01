@@ -10,10 +10,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { fmtDateTime } from "@/lib/format";
 import { MonitorMedia } from "./monitor-media";
 
-export function GroupCheckin({ groupId, editable = false }: { groupId: string; editable?: boolean }) {
+export function CheckinForm({ groupId, idPrefix = "checkin", onDone }: { groupId: string; idPrefix?: string; onDone?: () => void }) {
   const qc = useQueryClient();
-  const checkins = useQuery(checkinsQuery(groupId));
-  const activities = useQuery(monitorActivitiesQuery(groupId));
   const [progress, setProgress] = useState("");
   const [blocker, setBlocker] = useState("");
   const [nextStep, setNextStep] = useState("");
@@ -22,19 +20,29 @@ export function GroupCheckin({ groupId, editable = false }: { groupId: string; e
       const { error } = await supabase.rpc("submit_group_checkin", { _group_id: groupId, _progress: progress, _blocker: blocker, _next_step: nextStep });
       if (error) throw error;
     },
-    onSuccess: () => { toast.success("Check-in semanal registrado"); setProgress(""); setBlocker(""); setNextStep(""); void qc.invalidateQueries({ queryKey: ["checkins", groupId] }); },
-    onError: (e: Error) => toast.error(e.message.includes("duplicate") ? "A equipe já registrou o check-in desta semana." : e.message),
+    onSuccess: async () => { toast.success("Check-in semanal registrado"); setProgress(""); setBlocker(""); setNextStep(""); await qc.invalidateQueries({ queryKey: ["checkins", groupId] }); onDone?.(); },
+    onError: (e: Error) => {
+      const duplicate = e.message.includes("duplicate");
+      toast.error(duplicate ? "A equipe já registrou o check-in desta semana." : e.message);
+      if (duplicate) { void qc.invalidateQueries({ queryKey: ["checkins", groupId] }); onDone?.(); }
+    },
   });
+  return <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); send.mutate(); }}>
+    <Label htmlFor={`${idPrefix}-progress`}>O que a equipe fez nesta semana?</Label>
+    <Textarea id={`${idPrefix}-progress`} value={progress} maxLength={4000} onChange={(e) => setProgress(e.target.value)} required />
+    <Label htmlFor={`${idPrefix}-blocker`}>Dificuldades / dúvidas</Label>
+    <Textarea id={`${idPrefix}-blocker`} value={blocker} maxLength={4000} onChange={(e) => setBlocker(e.target.value)} />
+    <Label htmlFor={`${idPrefix}-next`}>Próximo passo</Label>
+    <Textarea id={`${idPrefix}-next`} value={nextStep} maxLength={4000} onChange={(e) => setNextStep(e.target.value)} />
+    <Button disabled={send.isPending || !progress.trim()}><Send /> Registrar check-in</Button>
+  </form>;
+}
+
+export function GroupCheckin({ groupId, editable = false }: { groupId: string; editable?: boolean }) {
+  const checkins = useQuery(checkinsQuery(groupId));
+  const activities = useQuery(monitorActivitiesQuery(groupId));
   return <div className="space-y-5">
-    {editable && <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); send.mutate(); }}>
-      <Label htmlFor="checkin-progress">O que a equipe fez nesta semana?</Label>
-      <Textarea id="checkin-progress" value={progress} maxLength={4000} onChange={(e) => setProgress(e.target.value)} required />
-      <Label htmlFor="checkin-blocker">Dificuldades / dúvidas</Label>
-      <Textarea id="checkin-blocker" value={blocker} maxLength={4000} onChange={(e) => setBlocker(e.target.value)} />
-      <Label htmlFor="checkin-next">Próximo passo</Label>
-      <Textarea id="checkin-next" value={nextStep} maxLength={4000} onChange={(e) => setNextStep(e.target.value)} />
-      <Button disabled={send.isPending || !progress.trim()}><Send /> Registrar check-in</Button>
-    </form>}
+    {editable && <CheckinForm groupId={groupId} />}
     {checkins.error && <p className="text-destructive">Não foi possível carregar os check-ins.</p>}
     {(checkins.data ?? []).map((c) => <article key={c.id} className="space-y-2 border-b border-border pb-4 text-sm">
       <p className="flex items-center gap-2 font-medium"><ClipboardCheck className="size-4 text-success" /> Semana de {c.week_start.split("-").reverse().join("/")}</p>
