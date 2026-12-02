@@ -484,6 +484,13 @@
       "when": 1796149413014,
       "tag": "0068_activity_flowcoins",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1796239866754,
+      "tag": "0069_checkin_quality_guard",
+      "breakpoints": true
     }
   ]
 }

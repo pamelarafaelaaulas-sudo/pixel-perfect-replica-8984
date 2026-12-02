@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { fmtDateTime } from "@/lib/format";
+import { checkinProblems } from "@/lib/checkin";
 import { MonitorMedia } from "./monitor-media";
 
 export function CheckinForm({ groupId, idPrefix = "checkin", onDone }: { groupId: string; idPrefix?: string; onDone?: () => void }) {
@@ -28,14 +29,18 @@ export function CheckinForm({ groupId, idPrefix = "checkin", onDone }: { groupId
       if (duplicate) { void qc.invalidateQueries({ queryKey: ["checkins", groupId] }); onDone?.(); }
     },
   });
-  return <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); send.mutate(); }}>
+  const problems = checkinProblems(progress, nextStep);
+  const blocked = Boolean(problems.progress ?? problems.nextStep);
+  return <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (!blocked) send.mutate(); }}>
     <Label htmlFor={`${idPrefix}-progress`}>O que a equipe fez nesta semana?</Label>
-    <Textarea id={`${idPrefix}-progress`} value={progress} maxLength={4000} onChange={(e) => setProgress(e.target.value)} required />
-    <Label htmlFor={`${idPrefix}-blocker`}>Dificuldades / dúvidas</Label>
+    <Textarea id={`${idPrefix}-progress`} value={progress} maxLength={4000} onChange={(e) => setProgress(e.target.value)} required placeholder="Ex.: Lemos dois artigos e escrevemos o fichamento." aria-describedby={`${idPrefix}-progress-hint`} />
+    <p id={`${idPrefix}-progress-hint`} role={progress.trim() && problems.progress ? "alert" : undefined} className={progress.trim() && problems.progress ? "text-sm text-destructive" : "text-sm text-muted-foreground"}>{problems.progress ?? "Descrição aceita."}</p>
+    <Label htmlFor={`${idPrefix}-blocker`}>Dificuldades / dúvidas (opcional)</Label>
     <Textarea id={`${idPrefix}-blocker`} value={blocker} maxLength={4000} onChange={(e) => setBlocker(e.target.value)} />
     <Label htmlFor={`${idPrefix}-next`}>Próximo passo</Label>
-    <Textarea id={`${idPrefix}-next`} value={nextStep} maxLength={4000} onChange={(e) => setNextStep(e.target.value)} />
-    <Button disabled={send.isPending || !progress.trim()}><Send /> Registrar check-in</Button>
+    <Textarea id={`${idPrefix}-next`} value={nextStep} maxLength={4000} onChange={(e) => setNextStep(e.target.value)} required placeholder="Ex.: Terminar a metodologia até sexta." aria-describedby={`${idPrefix}-next-hint`} />
+    <p id={`${idPrefix}-next-hint`} role={nextStep.trim() && problems.nextStep ? "alert" : undefined} className={nextStep.trim() && problems.nextStep ? "text-sm text-destructive" : "text-sm text-muted-foreground"}>{problems.nextStep ?? "Próximo passo aceito."}</p>
+    <Button disabled={send.isPending || blocked}><Send /> Registrar check-in</Button>
   </form>;
 }
 
