@@ -7,7 +7,7 @@ describe("result tables", () => {
   });
   it("blocks a table without title or data", () => {
     expect(tableProblems([emptyTable()])).toHaveLength(2);
-    const ok = { title: "pH", source: "", rows: [["A", "B"], ["1", "2"]] };
+    const ok = { id: "t0", title: "pH", source: "", rows: [["A", "B"], ["1", "2"]] };
     expect(tableProblems([ok])).toEqual([]);
   });
   it("reads tables pasted from Excel and Markdown", () => {

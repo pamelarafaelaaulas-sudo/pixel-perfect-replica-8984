@@ -41,6 +41,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useLiveCollab } from "@/hooks/use-live-collab";
 import { acknowledgeDraft, createCollaborativeDraft, editDraft, followSaved, localAddedCharacters, localDraftFields } from "@/lib/collaborative-draft";
 import { ARTICLES_KEY, applyArticleOp, applyRemoteArticleOp, articleField, articlesInUse, mergeArticles, opMessages, parseArticleMessage, rebaseArticles, type ArticleOp } from "@/lib/article-collab";
+import { applyItemOp, applyRemoteItemOp, itemMessage, mergeItems, parseItemMessage, rebaseItems, type ItemOp } from "@/lib/item-collab";
 import type { LivePeer } from "@/hooks/use-live-collab";
 import { cn } from "@/lib/utils";
 import type { Database } from "@/integrations/supabase/types";
@@ -116,6 +117,13 @@ export const Route = createFileRoute("/_authenticated/aluno/projeto/$groupId")({
 });
 
 type Project = ProjectRow;
+/** Table and chart columns, co-edited cell by cell through `ItemOp`. */
+type ItemColumn = TableColumn | ChartColumn;
+const ITEM_COLUMNS: ItemColumn[] = [...TABLE_COLUMN_LIST, ...CHART_COLUMN_LIST];
+const isItemColumn = (k: string): k is ItemColumn => ITEM_COLUMNS.includes(k as ItemColumn);
+const isTableColumn = (k: ItemColumn): k is TableColumn => TABLE_COLUMN_LIST.includes(k as TableColumn);
+/** Channel and database values are normalized, never trusted. */
+const parseItems = <K extends ItemColumn>(k: K, value: unknown) => (isTableColumn(k) ? parseTables(value) : parseCharts(value)) as Draft[K];
 type Draft = Record<TextFieldKey, string> & { scientific_articles: Article[] } & Record<TableColumn, ResultTable[]> & Record<ChartColumn, StageChart[]>;
 
 function toDraft(p: Project): Draft {
@@ -183,8 +191,13 @@ function StudentProjectPage() {
           if (latest.error) throw latest.error;
           patch.scientific_articles = mergeArticles(snapshot.baselines.scientific_articles ?? [], draft.scientific_articles, parseArticles(latest.data.scientific_articles));
         }
-        else if (TABLE_COLUMN_LIST.includes(k as TableColumn)) (patch as Record<string, unknown>)[k] = draft[k as TableColumn];
-        else if (CHART_COLUMN_LIST.includes(k as ChartColumn)) (patch as Record<string, unknown>)[k] = draft[k as ChartColumn];
+        else if (isItemColumn(k)) {
+          // Only the cells changed here go on top of what teammates saved meanwhile.
+          const latest = await supabase.from("projects").select(ITEM_COLUMNS.join(", ")).eq("id", project.id).single();
+          if (latest.error) throw latest.error;
+          const theirs = parseItems(k, (latest.data as unknown as Record<string, unknown>)[k]);
+          (patch as Record<string, unknown>)[k] = mergeItems<{ id: string }>(snapshot.baselines[k] ?? [], draft[k], theirs);
+        }
         else { const t = k as TextFieldKey; patch[t] = draft[t].trim() === "" ? null : draft[t]; }
       }
       const { error } = await supabase.from("projects").update(patch).eq("id", project.id);
@@ -251,6 +264,8 @@ function StudentProjectPage() {
         if (op.t === "set" && "url" in op.patch) remoteUrls.current.add(op.id);
         return current ? applyRemoteArticleOp(current, op) : current;
       }
+      const item = parseItemMessage(ITEM_COLUMNS, k, v);
+      if (item) return current ? applyRemoteItemOp(current, item.column, item.op, (value) => parseItems(item.column, value)) : current;
       if (!current || !Object.prototype.hasOwnProperty.call(current.values, k)) return current;
       const key = k as keyof Draft;
       return editDraft(current, key, v as Draft[typeof key], false);
@@ -268,8 +283,10 @@ function StudentProjectPage() {
     const held = heldKey ? (heldKey.split("|") as (keyof Draft)[]) : [];
     setEditor((current) => {
       if (!current) return current;
-      const followed = followSaved(current, saved, held);
-      return held.includes(ARTICLES_KEY) ? followed : rebaseArticles(followed, saved.scientific_articles);
+      let next = followSaved(current, saved, held);
+      if (!held.includes(ARTICLES_KEY)) next = rebaseArticles(next, saved.scientific_articles);
+      for (const column of ITEM_COLUMNS) if (!held.includes(column)) next = rebaseItems(next, column, saved[column]);
+      return next;
     });
   }, [saved, heldKey, saving]);
 
@@ -333,6 +350,13 @@ function StudentProjectPage() {
     if (op.t === "set" && "url" in op.patch) remoteUrls.current.delete(op.id);
     setEditor((current) => current ? editDraft(current, ARTICLES_KEY, applyArticleOp(current.values.scientific_articles, op), true) : current);
     for (const m of opMessages(op)) live.send(m.field, m.value);
+  };
+
+  /** One change to a table or chart: applied here and sent cell by cell to the teammates. */
+  const itemOp = <K extends ItemColumn>(column: K, op: ItemOp) => {
+    setEditor((current) => current ? editDraft(current, column, applyItemOp<{ id: string }>(current.values[column], op) as Draft[K], true) : current);
+    const m = itemMessage(column, op);
+    live.send(m.field, m.value);
   };
 
   async function save() {
@@ -513,10 +537,10 @@ function StudentProjectPage() {
                   )}
                   {(() => { const column = tableColumnOf(f.key); return column ? (
                     <div className="mt-3">
-                      <Fold title={`Tabelas – ${f.label}`}><ResultTablesEditor value={draft[column]} onChange={(v) => set(column, v)} editable={editable} label={`Tabelas – ${f.label}`} /></Fold>
+                      <Fold title={`Tabelas – ${f.label}`}><ResultTablesEditor value={draft[column]} onOp={(op) => itemOp(column, op)} live={{ column, peers: live.peers, onFocus: live.focus }} editable={editable} label={`Tabelas – ${f.label}`} /></Fold>
                     </div>
                   ) : null; })()}
-                  {(() => { const column = chartColumnOf(f.key); return column ? <Fold title={`Gráficos – ${f.label}`}><StageChartsEditor value={draft[column]} onChange={(v) => set(column, v)} editable={editable} /></Fold> : null; })()}
+                  {(() => { const column = chartColumnOf(f.key); return column ? <Fold title={`Gráficos – ${f.label}`}><StageChartsEditor value={draft[column]} onOp={(op) => itemOp(column, op)} live={{ column, peers: live.peers, onFocus: live.focus }} editable={editable} /></Fold> : null; })()}
                 </Field>
               ))
             )}

@@ -13,7 +13,7 @@ describe("Stage charts", () => {
   it("reads decimal commas without treating empty data as zero", () => {
     expect(chartNumber("2,5")).toBe(2.5); expect(chartNumber("")).toBeNull(); expect(chartNumber("abc")).toBeNull();
   });
-  it("preserves saved chart data", () => { expect(parseCharts([chart])).toEqual([chart]); });
+  it("preserves saved chart data", () => { expect(parseCharts([chart])).toEqual([{ id: "g0", ...chart }]); });
   it("exports figures in document order with their source", () => {
     const figures = buildAbntModel(input).sections.flatMap((s) => s.figures ?? []);
     expect(figures.map((f) => f.caption)).toEqual(["Figura 1 – Crescimento", "Figura 2 – Crescimento", "Figura 3 – Crescimento"]);

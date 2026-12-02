@@ -9,18 +9,25 @@ export function chartColumnOf(field: string): ChartColumn | null {
   return CHART_COLUMNS[field as keyof typeof CHART_COLUMNS] ?? null;
 }
 export type StageChart = {
+  /** Stable per chart so teammates can co-edit it field by field (legacy rows get `g<position>`). */
+  id: string;
   title: string; source: string; type: "bar" | "line" | "pie";
   xLabel: string; yLabel: string;
   points: { label: string; value: string }[];
 };
-export function emptyChart(): StageChart {
-  return { title: "", source: "", type: "bar", xLabel: "", yLabel: "", points: [{ label: "", value: "" }, { label: "", value: "" }] };
+export function emptyChart(id = "g0"): StageChart {
+  return { id, title: "", source: "", type: "bar", xLabel: "", yLabel: "", points: [{ label: "", value: "" }, { label: "", value: "" }] };
 }
 export function parseCharts(value: unknown): StageChart[] {
   if (!Array.isArray(value)) return [];
-  return value.filter((c) => c && typeof c === "object").map((c) => {
+  const seen = new Set<string>();
+  return value.filter((c) => c && typeof c === "object").map((c, i) => {
     const o = c as Record<string, unknown>;
+    const given = typeof o["id"] === "string" ? o["id"] : "";
+    const id = given && !given.includes("/") && !seen.has(given) ? given : `g${i}`;
+    seen.add(id);
     return {
+      id,
       title: String(o["title"] ?? ""), source: String(o["source"] ?? ""),
       type: o["type"] === "line" || o["type"] === "pie" ? o["type"] : "bar",
       xLabel: String(o["xLabel"] ?? ""), yLabel: String(o["yLabel"] ?? ""),

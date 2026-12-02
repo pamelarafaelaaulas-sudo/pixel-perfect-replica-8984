@@ -1,5 +1,6 @@
 /** ABNT tables in "Resultados e discussão". First row is the header. Not counted in word limits. */
-export type ResultTable = { title: string; source: string; rows: string[][] };
+/** `id` is stable per table so teammates can co-edit it cell by cell (legacy rows get `t<position>`). */
+export type ResultTable = { id: string; title: string; source: string; rows: string[][] };
 
 /** Text field → column holding its tables, in document order. */
 export const TABLE_COLUMNS = {
@@ -15,18 +16,23 @@ export const tableColumnOf = (field: string): TableColumn | null => (TABLE_COLUM
 export const MAX_TABLE_ROWS = 30;
 export const MAX_TABLE_COLS = 8;
 
-export function emptyTable(rows = 3, cols = 3): ResultTable {
-  return { title: "", source: "", rows: Array.from({ length: rows }, () => Array(cols).fill("")) };
+export function emptyTable(rows = 3, cols = 3, id = "t0"): ResultTable {
+  return { id, title: "", source: "", rows: Array.from({ length: rows }, () => Array(cols).fill("")) };
 }
 
 export function parseTables(value: unknown): ResultTable[] {
   if (!Array.isArray(value)) return [];
-  return value.map((t) => {
+  const seen = new Set<string>();
+  return value.map((t, i) => {
     const o = (t ?? {}) as Record<string, unknown>;
+    const given = typeof o["id"] === "string" ? o["id"] : "";
+    const id = given && !given.includes("/") && !seen.has(given) ? given : `t${i}`;
+    seen.add(id);
     const rows = Array.isArray(o["rows"]) ? (o["rows"] as unknown[]) : [];
     const grid = rows.map((r) => (Array.isArray(r) ? r.map((c) => String(c ?? "")) : []));
     const cols = Math.max(1, ...grid.map((r) => r.length));
     return {
+      id,
       title: String(o["title"] ?? ""),
       source: String(o["source"] ?? ""),
       rows: (grid.length ? grid : [[""]]).map((r) => [...r, ...Array(cols - r.length).fill("")]),
