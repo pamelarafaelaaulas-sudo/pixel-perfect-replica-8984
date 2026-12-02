@@ -40,6 +40,8 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { useLiveCollab } from "@/hooks/use-live-collab";
 import { acknowledgeDraft, createCollaborativeDraft, editDraft, followSaved, localAddedCharacters, localDraftFields } from "@/lib/collaborative-draft";
+import { ARTICLES_KEY, applyArticleOp, applyRemoteArticleOp, articleField, articlesInUse, mergeArticles, opMessages, parseArticleMessage, rebaseArticles, type ArticleOp } from "@/lib/article-collab";
+import type { LivePeer } from "@/hooks/use-live-collab";
 import { cn } from "@/lib/utils";
 import type { Database } from "@/integrations/supabase/types";
 import { aiSuggestionsForGroupQuery, diaryGradesQuery, groupDetailQuery, meQuery } from "@/lib/queries";
@@ -175,7 +177,12 @@ function StudentProjectPage() {
       const snapshot = editor;
       const patch: Partial<Project> = {};
       for (const k of changedFields) {
-        if (k === "scientific_articles") patch.scientific_articles = draft.scientific_articles;
+        if (k === "scientific_articles") {
+          // Only the fields changed here go on top of what teammates saved meanwhile.
+          const latest = await supabase.from("projects").select("scientific_articles").eq("id", project.id).single();
+          if (latest.error) throw latest.error;
+          patch.scientific_articles = mergeArticles(snapshot.baselines.scientific_articles ?? [], draft.scientific_articles, parseArticles(latest.data.scientific_articles));
+        }
         else if (TABLE_COLUMN_LIST.includes(k as TableColumn)) (patch as Record<string, unknown>)[k] = draft[k as TableColumn];
         else if (CHART_COLUMN_LIST.includes(k as ChartColumn)) (patch as Record<string, unknown>)[k] = draft[k as ChartColumn];
         else { const t = k as TextFieldKey; patch[t] = draft[t].trim() === "" ? null : draft[t]; }
@@ -235,8 +242,15 @@ function StudentProjectPage() {
   });
 
   useWrittenRoundsSync(project?.id ?? "", groupId, project?.written_reviews);
+  // Sources whose link was last typed by a teammate: that teammate's screen checks the DOI.
+  const remoteUrls = useRef(new Set<string>());
   const live = useLiveCollab(groupId, me ? { id: me.id, name: me.name } : null, (k, v) =>
     setEditor((current) => {
+      const op = parseArticleMessage(k, v);
+      if (op) {
+        if (op.t === "set" && "url" in op.patch) remoteUrls.current.add(op.id);
+        return current ? applyRemoteArticleOp(current, op) : current;
+      }
       if (!current || !Object.prototype.hasOwnProperty.call(current.values, k)) return current;
       const key = k as keyof Draft;
       return editDraft(current, key, v as Draft[typeof key], false);
@@ -251,7 +265,12 @@ function StudentProjectPage() {
   const saving = saveMutation.isPending;
   useEffect(() => {
     if (!saved || saving) return;
-    setEditor((current) => current ? followSaved(current, saved, heldKey ? (heldKey.split("|") as (keyof Draft)[]) : []) : current);
+    const held = heldKey ? (heldKey.split("|") as (keyof Draft)[]) : [];
+    setEditor((current) => {
+      if (!current) return current;
+      const followed = followSaved(current, saved, held);
+      return held.includes(ARTICLES_KEY) ? followed : rebaseArticles(followed, saved.scientific_articles);
+    });
   }, [saved, heldKey, saving]);
 
   if (!group || !group.classes || !project || !draft) return null;
@@ -307,6 +326,13 @@ function StudentProjectPage() {
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => {
     setEditor((current) => current ? editDraft(current, k, v, true) : current);
     live.send(k, v);
+  };
+
+  /** One change to a source: applied here and sent field by field to the teammates. */
+  const articleOp = (op: ArticleOp) => {
+    if (op.t === "set" && "url" in op.patch) remoteUrls.current.delete(op.id);
+    setEditor((current) => current ? editDraft(current, ARTICLES_KEY, applyArticleOp(current.values.scientific_articles, op), true) : current);
+    for (const m of opMessages(op)) live.send(m.field, m.value);
   };
 
   async function save() {
@@ -438,7 +464,7 @@ function StudentProjectPage() {
             {isBanner ? null : selected === 2 ? (
               <div className="space-y-5">
                 <Fold title="Sugestões de busca"><ResearchPromptCard theme={draft.theme ?? ""} /></Fold>
-                <ArticlesEditor members={members.map((m) => m.profiles?.name ?? "").filter(Boolean)} value={draft.scientific_articles} onChange={(v) => set("scientific_articles", v)} editable={editable} />
+                <ArticlesEditor members={members.map((m) => m.profiles?.name ?? "").filter(Boolean)} value={draft.scientific_articles} onOp={articleOp} editable={editable} peers={live.peers} onFocus={live.focus} skipAutoCheck={remoteUrls.current} />
               </div>
             ) : (
               (PHASE_FORM[selected] ?? []).map((f) => (
@@ -477,7 +503,7 @@ function StudentProjectPage() {
                       value={draft[f.key]}
                       placeholder={f.placeholder}
                       readOnly={!!live.editingBy(f.key)}
-                      className={live.editingBy(f.key) ? "border-secondary ring-2 ring-secondary/40" : "border-2 border-primary/40 bg-background focus-visible:border-primary"}
+                      className={live.editingBy(f.key) ? "border-info ring-2 ring-info/40" : "border-2 border-primary/40 bg-background focus-visible:border-primary"}
                       onFocus={() => live.focus(f.key)}
                       onBlur={() => live.focus(null)}
                       onChange={(e) => set(f.key, e.target.value)}
@@ -903,52 +929,75 @@ const FICHAMENTO = [
 
 function ArticlesEditor({
   value,
-  onChange,
+  onOp,
   editable,
   members,
+  peers,
+  onFocus,
+  skipAutoCheck,
 }: {
   members: string[];
   value: Article[];
-  onChange: (v: Article[]) => void;
+  onOp: (op: ArticleOp) => void;
   editable: boolean;
+  peers: LivePeer[];
+  onFocus: (field: string | null) => void;
+  skipAutoCheck: Set<string>;
 }) {
-  const update = (i: number, patch: Partial<Article>) =>
-    onChange(
-      value.map((a, j) => {
-        if (j !== i) return a;
-        const n = { ...a, ...patch };
-        const simple = "authors" in patch || "year" in patch || "journal" in patch || "title" in patch || "url" in patch;
-        if (simple && (n.authors?.trim() || n.year?.trim())) n.abnt_citation = buildAbntReference(n);
-        if ("url" in patch) n.doi_verified = false;
-        return n;
-      }),
-    );
-  const [checking, setChecking] = useState<number | null>(null);
+  const latest = useRef(value);
+  latest.current = value;
+  const inUse = articlesInUse(peers);
+  /** Teammate typing in this exact field right now. */
+  const typing = (id: string, prop: string) => peers.find((p) => p.field === articleField(id, prop))?.name;
+  /** Live props of one field: shows who is in it and holds it for that teammate. */
+  const cell = (id: string, prop: string) => {
+    const who = typing(id, prop);
+    return {
+      readOnly: !!who,
+      onFocus: () => onFocus(articleField(id, prop)),
+      onBlur: () => onFocus(null),
+      ...(who ? { className: "border-info ring-2 ring-info/40" } : {}),
+    };
+  };
+  const update = (id: string, patch: Partial<Article>) => {
+    const a = latest.current.find((x) => x.id === id);
+    if (!a) return;
+    const full: Partial<Article> = { ...patch };
+    const n = { ...a, ...patch };
+    const simple = "authors" in patch || "year" in patch || "journal" in patch || "title" in patch || "url" in patch;
+    if (simple && (n.authors?.trim() || n.year?.trim())) full.abnt_citation = buildAbntReference(n);
+    if ("url" in patch && a.doi_verified) full.doi_verified = false;
+    onOp({ t: "set", id, patch: full });
+  };
+  const [checking, setChecking] = useState<string | null>(null);
   const tried = useRef(new Set<string>());
   useEffect(() => {
     if (!editable) return;
-    const i = value.findIndex((a) => {
-      const d = extractDoi(a.url ?? "");
-      return d && !a.doi_verified && !tried.current.has(d.toLowerCase());
+    const a = value.find((x) => {
+      const d = extractDoi(x.url ?? "");
+      return d && !x.doi_verified && !tried.current.has(d.toLowerCase()) && !skipAutoCheck.has(x.id ?? "") && !typing(x.id ?? "", "url");
     });
-    if (i < 0 || checking !== null) return;
+    if (!a || checking !== null) return;
     const t = setTimeout(() => {
-      tried.current.add(extractDoi(value[i]!.url ?? "")!.toLowerCase());
-      void checkDoi(i);
+      tried.current.add(extractDoi(a.url ?? "")!.toLowerCase());
+      void checkDoi(a.id ?? "");
     }, 800);
     return () => clearTimeout(t);
   });
-  const checkDoi = async (i: number) => {
-    const doi = extractDoi(value[i]?.url ?? "");
+  const checkDoi = async (id: string) => {
+    const doi = extractDoi(latest.current.find((x) => x.id === id)?.url ?? "");
     if (!doi) return;
-    setChecking(i);
+    setChecking(id);
     try {
       const w = await lookupDoi(doi);
       if (!w) return void toast.error("Esse DOI não existe na base mundial de artigos. Confira o link.");
-      const cur = value[i]!;
+      // Read again: a teammate may have typed in this source while the lookup ran.
+      const cur = latest.current.find((x) => x.id === id);
+      if (!cur) return;
       const n: Article = { ...cur, title: w.title || cur.title, authors: w.authors || (cur.authors ?? ""), year: w.year || (cur.year ?? ""), journal: w.journal || (cur.journal ?? ""), url: `https://doi.org/${w.doi}`, doi_verified: true };
       n.abnt_citation = buildAbntReference(n);
-      onChange(value.map((a, j) => (j === i ? n : a)));
+      const { title, authors, year, journal, url, doi_verified, abnt_citation } = n;
+      onOp({ t: "set", id, patch: { title, authors: authors ?? "", year: year ?? "", journal: journal ?? "", url, doi_verified: doi_verified ?? true, abnt_citation } });
       toast.success("Artigo encontrado e verificado!");
     } catch {
       toast.error("Não foi possível consultar a base agora. Tente de novo.");
@@ -968,19 +1017,25 @@ function ArticlesEditor({
         {value.length < 5 && " — a entrega fica bloqueada até completar."}
       </p>
       {value.length === 0 && <p className="text-sm italic text-muted-foreground">Nenhum artigo adicionado ainda.</p>}
-      {value.map((a, i) => (
-        <div key={i} className="space-y-3 rounded-lg border border-border p-4">
-          <div className="flex items-center justify-between">
+      {value.map((a, i) => { const id = a.id ?? `s${i}`; const busy = inUse.get(id); return (
+        <div key={id} className={`space-y-3 rounded-lg border p-4 ${busy ? "border-info" : "border-border"}`}>
+          <div className="flex items-center justify-between gap-2">
             <span className="font-mono text-xs text-muted-foreground">FONTE {i + 1}</span>
+            {busy && (
+              <span className="mr-auto flex min-w-0 items-center gap-1 text-xs font-medium text-info">
+                <span className="size-1.5 shrink-0 animate-pulse rounded-full bg-info" />
+                <span className="truncate">{busy.split(" ")[0]} está preenchendo esta fonte</span>
+              </span>
+            )}
             {editable && (
-              <Button type="button" variant="ghost" size="icon" aria-label="Remover fonte" onClick={() => onChange(value.filter((_, j) => j !== i))}>
+              <Button type="button" variant="ghost" size="icon" aria-label="Remover fonte" disabled={!!busy} onClick={() => onOp({ t: "remove", id })}>
                 <Trash2 />
               </Button>
             )}
           </div>
           <div className="grid gap-3 sm:grid-cols-[1fr_200px]">
-            <Input placeholder="Título" value={a.title} onChange={(e) => update(i, { title: e.target.value })} aria-label="Título" />
-            <Select value={a.source_type} onValueChange={(v) => update(i, { source_type: v })} disabled={!editable}>
+            <div className="min-w-0"><Input placeholder="Título" value={a.title} onChange={(e) => update(id, { title: e.target.value })} aria-label="Título" {...cell(id, "title")} /><LiveTag who={typing(id, "title")} /></div>
+            <Select value={a.source_type} onValueChange={(v) => update(id, { source_type: v })} disabled={!editable}>
               <SelectTrigger aria-label="Tipo de fonte">
                 <SelectValue />
               </SelectTrigger>
@@ -994,10 +1049,10 @@ function ArticlesEditor({
             </Select>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row">
-            <Input placeholder="Link ou DOI (https://...)" value={a.url} onChange={(e) => update(i, { url: e.target.value })} aria-label="Link" />
-            {editable && extractDoi(a.url) && !a.doi_verified && (
-              <Button type="button" variant="secondary" disabled={checking === i} onClick={() => checkDoi(i)}>
-                {checking === i ? "Verificando…" : "Verificar de novo"}
+            <div className="min-w-0 flex-1"><Input placeholder="Link ou DOI (https://...)" value={a.url} onChange={(e) => update(id, { url: e.target.value })} aria-label="Link" {...cell(id, "url")} /><LiveTag who={typing(id, "url")} /></div>
+            {editable && extractDoi(a.url) && !a.doi_verified && !typing(id, "url") && (
+              <Button type="button" variant="secondary" disabled={checking === id} onClick={() => checkDoi(id)}>
+                {checking === id ? "Verificando…" : "Verificar de novo"}
               </Button>
             )}
           </div>
@@ -1011,10 +1066,10 @@ function ArticlesEditor({
             ) : null;
           })()}
           <div className="grid gap-3 sm:grid-cols-[1fr_110px]">
-            <Input placeholder="Autores (ex.: Mariana Silva e Carlos Souza)" value={a.authors ?? ""} onChange={(e) => update(i, { authors: e.target.value })} aria-label="Autores" />
-            <Input inputMode="numeric" maxLength={4} placeholder="Ano" value={a.year ?? ""} onChange={(e) => update(i, { year: e.target.value.replace(/\D/g, "") })} aria-label="Ano" />
+            <div className="min-w-0"><Input placeholder="Autores (ex.: Mariana Silva e Carlos Souza)" value={a.authors ?? ""} onChange={(e) => update(id, { authors: e.target.value })} aria-label="Autores" {...cell(id, "authors")} /><LiveTag who={typing(id, "authors")} /></div>
+            <Input inputMode="numeric" maxLength={4} placeholder="Ano" value={a.year ?? ""} onChange={(e) => update(id, { year: e.target.value.replace(/\D/g, "") })} aria-label="Ano" {...cell(id, "year")} />
           </div>
-          <Input placeholder="Revista ou site onde foi publicado (opcional)" value={a.journal ?? ""} onChange={(e) => update(i, { journal: e.target.value })} aria-label="Revista ou site" />
+          <div><Input placeholder="Revista ou site onde foi publicado (opcional)" value={a.journal ?? ""} onChange={(e) => update(id, { journal: e.target.value })} aria-label="Revista ou site" {...cell(id, "journal")} /><LiveTag who={typing(id, "year") ?? typing(id, "journal")} /></div>
           {(() => {
             const h = articleCitationHint(a);
             return h ? (
@@ -1030,32 +1085,37 @@ function ArticlesEditor({
             <summary className="cursor-pointer text-muted-foreground">Já tenho a referência pronta (colar do Google Acadêmico)</summary>
             <Textarea
               rows={2}
-              className="mt-2"
               placeholder="Cole aqui a referência. Pode ser com letras maiúsculas ou minúsculas."
               value={a.abnt_citation}
-              onChange={(e) => update(i, { abnt_citation: e.target.value })}
+              onChange={(e) => update(id, { abnt_citation: e.target.value })}
               aria-label="Citação ABNT"
+              {...cell(id, "abnt_citation")}
+              className={`mt-2 ${typing(id, "abnt_citation") ? "border-info ring-2 ring-info/40" : ""}`}
             />
+            <LiveTag who={typing(id, "abnt_citation")} />
           </details>
           <div className="grid gap-3 sm:grid-cols-2">
             {FICHAMENTO.map(([k, label]) => (
-              <Textarea
-                key={k}
-                rows={2}
-                placeholder={label}
-                aria-label={label}
-                value={a[k] ?? ""}
-                onChange={(e) => update(i, { [k]: e.target.value })}
-              />
+              <div key={k} className="min-w-0">
+                <Textarea
+                  rows={2}
+                  placeholder={label}
+                  aria-label={label}
+                  value={a[k] ?? ""}
+                  onChange={(e) => update(id, { [k]: e.target.value })}
+                  {...cell(id, k)}
+                />
+                <LiveTag who={typing(id, k)} />
+              </div>
             ))}
           </div>
         </div>
-      ))}
+      ); })}
       {editable && (
         <Button
           type="button"
           variant="outline"
-          onClick={() => onChange([...value, { title: "", url: "", source_type: SOURCE_TYPES[0], abnt_citation: "", authors: "", year: "", journal: "" }])}
+          onClick={() => onOp({ t: "add", article: { id: crypto.randomUUID(), title: "", url: "", source_type: SOURCE_TYPES[0], abnt_citation: "", authors: "", year: "", journal: "", objective: "", method: "", findings: "", contribution: "", doi_verified: false } })}
         >
           <Plus /> Adicionar fonte
         </Button>
@@ -1067,8 +1127,8 @@ function ArticlesEditor({
 function LiveTag({ who }: { who?: string | undefined }) {
   if (!who) return null;
   return (
-    <p className="mt-1 flex items-center gap-1 text-xs font-medium text-secondary">
-      <span className="size-1.5 animate-pulse rounded-full bg-secondary" />
+    <p className="mt-1 flex items-center gap-1 text-xs font-medium text-info">
+      <span className="size-1.5 animate-pulse rounded-full bg-info" />
       {who.split(" ")[0]} está editando este campo — aguarde para escrever.
     </p>
   );

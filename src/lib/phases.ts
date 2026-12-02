@@ -190,6 +190,8 @@ export const SOURCE_TYPES = [
 ] as const;
 
 export type Article = {
+  /** Stable identity used by live co-editing; sources saved before it existed get `s<position>`. */
+  id?: string;
   title: string;
   url: string;
   source_type: string;
@@ -208,9 +210,14 @@ export type Article = {
 
 export function parseArticles(value: unknown): Article[] {
   if (!Array.isArray(value)) return [];
-  return value.map((a) => {
+  const seen = new Set<string>();
+  return value.map((a, i) => {
     const o = (a ?? {}) as Record<string, unknown>;
+    const given = typeof o["id"] === "string" ? o["id"] : "";
+    const id = given && !seen.has(given) ? given : `s${i}`;
+    seen.add(id);
     return {
+      id,
       title: String(o["title"] ?? ""),
       url: String(o["url"] ?? ""),
       source_type: String(o["source_type"] ?? SOURCE_TYPES[0]),

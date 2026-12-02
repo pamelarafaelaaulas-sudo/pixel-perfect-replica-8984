@@ -49,7 +49,9 @@ export function useLiveCollab(
         if (!p.field) return;
         const f = p.field;
         const from = p.from ?? "";
-        setOwners((o) => (o[f] === from ? o : { ...o, [f]: from }));
+        // "column/item/cell" messages hold the whole column: its unsaved text lives in that draft key.
+        const held = f.split("/")[0] ?? f;
+        setOwners((o) => (o[held] === from ? o : { ...o, [held]: from }));
         remote.current(f, p.value);
       })
       .on("broadcast", { event: "saved" }, ({ payload }) => {

@@ -51,3 +51,5 @@
 - [x] Activity FlowCoins for the whole team (weekly check-in, diary page once per day); two students in one team verified equal credits, duplicates credited once, forged credits denied; test data removed.
 - [x] Weekly check-in quality guard: evasive answers ("não", "nenhum", "ok") refused in the form and in `submit_group_checkin`, so no FlowCoins; rule unit-tested and SQL expression checked against the same samples; not exercised through the screen with a student account.
 - [x] Diary report quality guard: the diary form asks for a report (4+ meaningful words) next to the page photo, and `credit_diary_coins` withholds the 15 FlowCoins without it; rule unit-tested and the SQL word count checked on the same samples; not exercised through the screen with a student account.
+- [x] Stage 2 live typing per source field (who is in which field, field held for that teammate, add/remove mirrored, merge on save); two students in one group verified typing, both saves and reload; test data removed.
+- [ ] Live cell-by-cell sync for stage tables and charts (still saved as a whole by whoever edits).
