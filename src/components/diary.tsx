@@ -17,6 +17,8 @@ import { diaryEntriesQuery, diaryGradesQuery, diarySubmissionsQuery } from "@/li
 import {
   DIARY_KINDS,
   DIARY_MAX_BACKDATE_DAYS,
+  DIARY_REPORT_MAX_CHARS,
+  diaryReportProblem,
   FREQUENCY_LABEL,
   diaryKindLabel,
   diaryStats,
@@ -114,7 +116,7 @@ export function DiaryTimeline({ entries, nameOf }: { entries: Entry[]; nameOf?: 
   );
 }
 
-/** Student: upload a photo of a physical diary page (dated, append-only). Typing is not offered. */
+/** Student: upload a photo of a physical diary page with a short report of what it shows (dated, append-only). */
 export function DiaryEntryForm({ groupId, studentId }: { groupId: string; studentId: string }) {
   const qc = useQueryClient();
   const today = diaryToday();
@@ -122,11 +124,14 @@ export function DiaryEntryForm({ groupId, studentId }: { groupId: string; studen
   const [date, setDate] = useState(today);
   const [file, setFile] = useState<File | null>(null);
   const [audio, setAudio] = useState<File | null>(null);
+  const [report, setReport] = useState("");
   const [inputKey, setInputKey] = useState(0);
+  const reportProblem = diaryReportProblem(report);
 
   const add = useMutation({
     mutationFn: async () => {
       if (!file) throw new Error("Escolha a foto da página do diário.");
+      if (reportProblem) throw new Error(reportProblem);
       if (!DIARY_PHOTO_TYPES.some(type => type === file.type)) throw new Error("Envie uma foto em JPG, PNG, WEBP, HEIC ou HEIF.");
       if (file.size > 10 * 1024 * 1024) throw new Error("A foto pode ter no máximo 10 MB.");
       let audioPath: string | null = null;
@@ -143,12 +148,13 @@ export function DiaryEntryForm({ groupId, studentId }: { groupId: string; studen
       if (up.error) throw up.error;
       const { error } = await supabase
         .from("diary_entries")
-        .insert({ group_id: groupId, student_id: studentId, entry_date: date, kind: "registro", content: "Foto do diário físico", photo_path: path, audio_path: audioPath });
+        .insert({ group_id: groupId, student_id: studentId, entry_date: date, kind: "registro", content: report.trim(), photo_path: path, audio_path: audioPath });
       if (error) throw error;
     },
     onSuccess: () => {
-      toast.success(`Foto do diário enviada · o primeiro registro de cada dia rende +${ACTIVITY_COINS.diario} FlowCoins para cada integrante`);
+      toast.success(`Registro do diário enviado · o primeiro registro de cada dia rende +${ACTIVITY_COINS.diario} FlowCoins para cada integrante`);
       setFile(null);
+      setReport("");
       setAudio(null);
       setInputKey((k) => k + 1);
       setDate(diaryToday());
@@ -171,6 +177,13 @@ export function DiaryEntryForm({ groupId, studentId }: { groupId: string; studen
         <Label htmlFor="diary-photo">Foto da página</Label>
         <Input key={inputKey} id="diary-photo" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" capture="environment" onChange={(e) => setFile(e.target.files?.[0] ?? null)} required />
       </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="diary-report">Relato do dia</Label>
+        <Textarea id="diary-report" rows={3} maxLength={DIARY_REPORT_MAX_CHARS} value={report} onChange={(e) => setReport(e.target.value)} placeholder="Ex.: Medimos as mudas de alface e anotamos a altura de cada uma." aria-describedby="diary-report-hint" required />
+        <p id="diary-report-hint" className={report.trim() && reportProblem ? "text-xs text-destructive" : "text-xs text-muted-foreground"}>
+          {report.trim() && reportProblem ? reportProblem : `Resuma o que está na página, com pelo menos 4 palavras. Foto + relato rendem +${ACTIVITY_COINS.diario} FlowCoins para cada integrante (1 vez por dia).`}
+        </p>
+      </div>
       <p className="text-xs text-muted-foreground">
         Fotografe a página do caderno com boa luz e letra legível. As fotos não podem ser apagadas. Dá para datar até {DIARY_MAX_BACKDATE_DAYS} dias para trás.
       </p>
@@ -178,8 +191,8 @@ export function DiaryEntryForm({ groupId, studentId }: { groupId: string; studen
         <Label htmlFor="diary-audio">Áudio complementar (opcional)</Label>
         <Input key={`audio-${inputKey}`} id="diary-audio" type="file" accept="audio/mpeg,audio/mp4,audio/ogg,audio/webm,audio/wav" onChange={(e) => setAudio(e.target.files?.[0] ?? null)} />
       </div>
-      <Button disabled={add.isPending || !file}>
-        {add.isPending ? <Loader2 className="animate-spin" /> : <Plus />} Enviar foto
+      <Button disabled={add.isPending || !file || reportProblem !== null}>
+        {add.isPending ? <Loader2 className="animate-spin" /> : <Plus />} Enviar registro
       </Button>
     </form>
   );

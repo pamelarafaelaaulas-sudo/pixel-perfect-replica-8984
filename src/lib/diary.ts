@@ -1,3 +1,4 @@
+import { checkinMeaningfulWords } from "./checkin";
 /**
  * Bloco 3: video trail and Diário de Bordo. Pure rules shared by student and teacher screens.
  * The database (phase_rule_problem, stage 1) enforces the same video rule.
@@ -145,4 +146,16 @@ export function diaryStats(entries: { entry_date: string }[], today: string): Di
 /** Today in Mato Grosso do Sul as yyyy-MM-dd (the diary's calendar). */
 export function diaryToday(now: Date = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Campo_Grande" }).format(now);
+}
+
+// ---- Report quality guard (mirrors SQL credit_diary_coins; change both together) ----
+
+/** Minimum number of distinct meaningful words in the report that goes with a diary page photo. */
+export const DIARY_MIN_WORDS = 4;
+export const DIARY_REPORT_MAX_CHARS = 5000;
+export const DIARY_REPORT_PROBLEM = `Conte o que está registrado na página com pelo menos ${DIARY_MIN_WORDS} palavras. Respostas como "não", "nada" ou "ok" não valem.`;
+
+/** Why a diary report does not earn the team's FlowCoins; null when it does. Same word rule as the weekly check-in. */
+export function diaryReportProblem(report: string): string | null {
+  return checkinMeaningfulWords(report) < DIARY_MIN_WORDS ? DIARY_REPORT_PROBLEM : null;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { diaryReviewWindow, diaryStats, diaryVideoProblems, isDiaryReviewOpen, videoEmbedUrl, diarySubmissionProblems } from "./diary";
+import { diaryReviewWindow, diaryStats, diaryVideoProblems, isDiaryReviewOpen, videoEmbedUrl, diarySubmissionProblems, diaryReportProblem } from "./diary";
 import { phaseProblems } from "./phase-rules";
 
 describe("group diary approval submission", () => {
@@ -76,5 +76,20 @@ describe("diary history numbers", () => {
   it("marks a diary with no entry for over 14 days as stopped", () => {
     expect(diaryStats([{ entry_date: "2026-10-01" }], "2026-10-20").frequency).toBe("parado");
     expect(diaryStats([], "2026-10-20").frequency).toBe("sem_registros");
+  });
+});
+
+describe("diary report quality guard", () => {
+  it("refuses evasive or empty reports, and the old photo-only placeholder", () => {
+    for (const t of ["", "não", "nenhum", "nada", "ok", "tudo certo, sem novidades", "Foto do diário físico", "aaaa bbbb cccc dddd"]) {
+      expect(diaryReportProblem(t), t).not.toBeNull();
+    }
+  });
+  it("accepts a report with at least 4 words of content", () => {
+    expect(diaryReportProblem("Medimos as mudas de alface hoje")).toBeNull();
+    expect(diaryReportProblem("Regamos plantas, medimos altura")).toBeNull();
+  });
+  it("three words of content are not enough", () => {
+    expect(diaryReportProblem("Medimos as mudas")).not.toBeNull();
   });
 });

@@ -50,3 +50,4 @@
 - [x] Monitor não lança notas oficiais, não aprova Ética/TCLE e não edita a Lojinha — só a professora (conferir no banco e testar)
 - [x] Activity FlowCoins for the whole team (weekly check-in, diary page once per day); two students in one team verified equal credits, duplicates credited once, forged credits denied; test data removed.
 - [x] Weekly check-in quality guard: evasive answers ("não", "nenhum", "ok") refused in the form and in `submit_group_checkin`, so no FlowCoins; rule unit-tested and SQL expression checked against the same samples; not exercised through the screen with a student account.
+- [x] Diary report quality guard: the diary form asks for a report (4+ meaningful words) next to the page photo, and `credit_diary_coins` withholds the 15 FlowCoins without it; rule unit-tested and the SQL word count checked on the same samples; not exercised through the screen with a student account.
