@@ -87,7 +87,7 @@ export const groupDetailQuery = (groupId: string) =>
           `*,
           classes!groups_class_id_fkey(id, name, class_code, code_label, late_penalty_per_day, banner_template_url, banner_size, banner_sections, banner_instructions, ethics_form_template_url, diary_video_url, references_video_url, highlighted_article_url, diary_review_start, diary_review_end, schedules(*)),
           group_members(id, student_id, whatsapp, profiles(name, email)),
-          projects(*, phase_submissions(*), project_contributions(*), banner_reviews(*), written_reviews(*)),
+          projects(*, phase_submissions(*), project_contributions(*), banner_reviews(*), written_reviews(*), banner_print_approvals(approved_at, file_path)),
           grades(*)`,
         )
         .eq("id", groupId)
@@ -502,6 +502,7 @@ export const classBannersQuery = (classId: string) =>
             project_contributions(section_name, edited_at, profiles(name)),
             banner_drive_files(drive_file_id, synced_at),
             banner_reviews(id, round, resubmit_due_at, resubmitted_at),
+            banner_print_approvals(approved_at, file_path),
             banner_diagnoses(id, version, file_path, total, critical, feedback, created_at)
           )`,
         )

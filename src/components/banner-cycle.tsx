@@ -1,7 +1,24 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { CalendarClock, CheckCircle2, FileUp, GitCompare, Loader2, PenLine, RefreshCw, Send, Sparkles, Trash2 } from "lucide-react";
+import {
+  CalendarClock,
+  CheckCircle2,
+  Columns2,
+  Download,
+  FileUp,
+  GitCompare,
+  Loader2,
+  MessageCircle,
+  PenLine,
+  Printer,
+  RefreshCw,
+  Send,
+  Sparkles,
+  Trash2,
+  Undo2,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
@@ -22,11 +39,15 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { BUCKET, BannerFileLink, bannerFileProblem, safeFileName } from "@/components/banner-stage";
+import { BannerViewer } from "@/components/banner-viewer";
 import { DiagnoseButton, DiagnosisRunning, DiagnosisView, useDiagnoseBanner } from "@/components/banner-diagnosis";
 import { syncBannerToDrive } from "@/lib/banner-drive.functions";
 import { fileFingerprint, parseBannerFeedback, responseProblem, type BannerAxisScore } from "@/lib/banner-review";
 import { compareBannerVersions } from "@/lib/banner-review.functions";
-import { bannerComparisonsQuery, bannerDiagnosesQuery, bannerGuidanceQuery, bannerRoundsQuery } from "@/lib/queries";
+import { QUICK_NOTES, appendNote, printFileName, reviewNotices, type NoticeMember } from "@/lib/banner-print";
+import { downloadBannerAs } from "@/lib/banner-files";
+import { waLink } from "@/lib/reminders";
+import { bannerComparisonsQuery, bannerDiagnosesQuery, bannerGuidanceQuery, bannerRoundsQuery, meQuery } from "@/lib/queries";
 import { daysLate, formatPoints, phasePenalty } from "@/lib/penalty";
 import { fmtDateTime } from "@/lib/format";
 import { format } from "date-fns";
@@ -38,6 +59,7 @@ type ProjectBanner = {
   banner_file_name: string | null;
   banner_file_hash: string | null;
   banner_reviews?: Review[] | null;
+  banner_print_approvals?: { approved_at: string; file_path: string } | null;
 };
 
 const byRoundDesc = (a: Review, b: Review) => b.round - a.round;
@@ -226,6 +248,15 @@ export function StudentBannerCorrector({
 
   return (
     <div className="mt-8 space-y-6 border-t border-border pt-6">
+      {project.banner_print_approvals && (
+        <p className="flex items-start gap-2 rounded-lg border border-success/40 bg-success/10 p-3 text-sm text-foreground">
+          <Printer className="mt-0.5 size-4 shrink-0 text-success" />
+          <span>
+            <strong>Banner liberado para a gráfica</strong> em {fmtDateTime(project.banner_print_approvals.approved_at)}. A professora
+            aprovou esta versão para impressão; o arquivo não muda mais.
+          </span>
+        </p>
+      )}
       {reviews.length > 0 && (
         <section className="space-y-3">
           <h3 className="flex items-center gap-2 text-lg font-semibold">
@@ -292,15 +323,19 @@ function ReviewForm({
   groupId,
   project,
   existing,
+  notes,
+  onNotes: setNotes,
   onDone,
 }: {
   groupId: string;
   project: ProjectBanner;
   existing: Review | null;
+  /** The text lives in the panel, so quick notes and AI findings can be added from outside the form. */
+  notes: string;
+  onNotes: (next: string) => void;
   onDone?: () => void;
 }) {
   const qc = useQueryClient();
-  const [notes, setNotes] = useState(existing?.notes ?? "");
   const [due, setDue] = useState(existing ? format(new Date(existing.resubmit_due_at), "yyyy-MM-dd'T'HH:mm") : defaultDue());
   const [file, setFile] = useState<File | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -352,6 +387,24 @@ function ReviewForm({
           onChange={(e) => setNotes(e.target.value)}
           placeholder="Ex.: Incluam a 3ª referência, aumentem a fonte dos Resultados e revisem o gráfico…"
         />
+        <div className="space-y-1.5">
+          <p className="text-xs text-muted-foreground">Apontamentos rápidos: clique para colocar no texto.</p>
+          <div className="flex flex-wrap gap-1.5">
+            {QUICK_NOTES.map((q) => (
+              <Button
+                key={q.key}
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-7 rounded-full px-3 text-xs"
+                title={q.text}
+                onClick={() => setNotes(appendNote(notes, q.text))}
+              >
+                {q.label}
+              </Button>
+            ))}
+          </div>
+        </div>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2">
@@ -465,14 +518,25 @@ export function TeacherBannerPanel({
   perDay,
   grade,
   delivered,
+  groupName,
+  code,
+  members,
 }: {
   groupId: string;
   project: ProjectBanner;
   perDay: number;
   grade: { score: number | string; feedback: string | null; is_reference_ten: boolean } | null;
   delivered: boolean;
+  groupName: string;
+  code: string | null;
+  members: NoticeMember[];
 }) {
   const qc = useQueryClient();
+  const me = useQuery(meQuery);
+  const teacherName = me.data?.name?.trim().split(/\s+/)[0] || "Pâmela";
+  const [notes, setNotes] = useState("");
+  const [split, setSplit] = useState(false);
+  const approval = project.banner_print_approvals ?? null;
   const diagnoses = useQuery(bannerDiagnosesQuery(groupId));
   const comparisons = useQuery(bannerComparisonsQuery(groupId));
   const reviews = [...(project.banner_reviews ?? [])].sort(byRoundDesc);
@@ -519,8 +583,176 @@ export function TeacherBannerPanel({
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const approve = useMutation({
+    mutationFn: async () => {
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user || !project.banner_file_path) throw new Error("O grupo ainda não enviou o arquivo do banner.");
+      // The server fills group, teacher, time and file itself; these values only satisfy the required columns.
+      const { error } = await supabase.from("banner_print_approvals").insert({
+        project_id: project.id,
+        group_id: groupId,
+        approved_by: auth.user.id,
+        file_path: project.banner_file_path,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success("Banner liberado para a gráfica");
+      setCreating(false);
+      qc.invalidateQueries({ queryKey: ["group", groupId] });
+      qc.invalidateQueries({ queryKey: ["teacher", "banners"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const withdraw = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase.from("banner_print_approvals").delete().eq("project_id", project.id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success("Liberação retirada. O banner voltou para a correção.");
+      qc.invalidateQueries({ queryKey: ["group", groupId] });
+      qc.invalidateQueries({ queryKey: ["teacher", "banners"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const download = useMutation({
+    mutationFn: () => downloadBannerAs(project.banner_file_path!, printFileName(groupName, code, project.banner_file_name)),
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  /** Sends one quick note or AI finding into the feedback text, opening the form when it is closed. */
+  function addNote(text: string) {
+    if (approval) return void toast.error("Este banner já está liberado para a gráfica. Retire a liberação para pedir uma nova versão.");
+    if (!project.banner_file_path) return void toast.error("O grupo ainda não enviou o arquivo do banner.");
+    let base = notes;
+    if (open) {
+      if (!editing) {
+        base = open.notes ?? "";
+        setEditing(true);
+      }
+    } else if (!creating) {
+      setCreating(true);
+    }
+    const next = appendNote(base, text);
+    setNotes(next);
+    toast[next === base ? "info" : "success"](next === base ? "Esse apontamento já está na devolutiva." : "Adicionado à devolutiva.");
+  }
+
+  useEffect(() => {
+    if (!split) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !document.querySelector('[role="alertdialog"]')) setSplit(false);
+    };
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = previous;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [split]);
+
+  const notices = open
+    ? reviewNotices(members, { code, version: open.round + 1, due: fmtDateTime(open.resubmit_due_at), teacherName })
+    : [];
+
   return (
+    <div className={split ? "fixed inset-0 z-40 flex flex-col bg-background" : undefined}>
+      {split && (
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-border bg-card px-4 py-2">
+          <p className="min-w-0 truncate text-sm font-medium text-foreground">
+            Correção do banner · {groupName}
+            {code ? ` · ${code}` : ""}
+          </p>
+          <Button variant="outline" size="sm" onClick={() => setSplit(false)}>
+            <X /> Fechar
+          </Button>
+        </div>
+      )}
+      <div className={split ? "grid min-h-0 flex-1 grid-rows-[42vh_minmax(0,1fr)] lg:grid-cols-2 lg:grid-rows-1" : undefined}>
+        {split && project.banner_file_path && (
+          <BannerViewer
+            path={project.banner_file_path}
+            fileName={project.banner_file_name}
+            className="min-h-0 border-b border-border lg:border-b-0 lg:border-r"
+          />
+        )}
+        <div className={split ? "min-h-0 overflow-y-auto p-4 md:p-6" : undefined}>
     <div className="space-y-8">
+      <section className="space-y-3 rounded-lg border border-border bg-muted/40 p-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h3 className="flex flex-wrap items-center gap-2 text-lg font-semibold">
+              Impressão
+              {approval ? (
+                <Badge variant="success">
+                  <Printer className="mr-1 size-3" /> Liberado para a gráfica
+                </Badge>
+              ) : open ? (
+                <Badge variant="warning">Requer ajustes</Badge>
+              ) : reviews.length > 0 ? (
+                <Badge variant="secondary">Ajustes entregues</Badge>
+              ) : null}
+            </h3>
+            <p className="text-sm text-muted-foreground">
+              {approval
+                ? `Liberado em ${fmtDateTime(approval.approved_at)}. O arquivo está travado: o grupo não consegue trocar.`
+                : !project.banner_file_path
+                  ? "O grupo ainda não enviou o arquivo do banner."
+                  : !delivered
+                    ? "Só dá para liberar depois que o grupo entregar a etapa do banner."
+                    : open
+                      ? "Há uma devolutiva aguardando a nova versão. Libere depois do reenvio, ou cancele a devolutiva."
+                      : "Quando o arquivo estiver pronto para imprimir, libere: ele fica travado e entra no pacote da gráfica."}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {project.banner_file_path && !split && (
+              <Button variant="secondary" size="sm" onClick={() => setSplit(true)}>
+                <Columns2 /> Corrigir lado a lado
+              </Button>
+            )}
+            {project.banner_file_path && (
+              <Button variant="outline" size="sm" onClick={() => download.mutate()} disabled={download.isPending}>
+                {download.isPending ? <Loader2 className="animate-spin" /> : <Download />} Baixar para a gráfica
+              </Button>
+            )}
+            {approval ? (
+              <Button variant="ghost" size="sm" onClick={() => withdraw.mutate()} disabled={withdraw.isPending}>
+                {withdraw.isPending ? <Loader2 className="animate-spin" /> : <Undo2 />} Retirar liberação
+              </Button>
+            ) : (
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button size="sm" disabled={!project.banner_file_path || !delivered || !!open || approve.isPending}>
+                    {approve.isPending ? <Loader2 className="animate-spin" /> : <Printer />} Liberar para a gráfica
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Liberar este banner para a gráfica?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      O arquivo atual ({project.banner_file_name ?? "banner"}) fica travado e entra no pacote da gráfica com o nome{" "}
+                      {printFileName(groupName, code, project.banner_file_name)}. Você pode retirar a liberação depois.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                    <AlertDialogAction onClick={() => approve.mutate()}>Liberar</AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            )}
+          </div>
+        </div>
+        {project.banner_file_path && (
+          <p className="break-words font-mono text-xs text-muted-foreground">
+            Nome para a gráfica: {printFileName(groupName, code, project.banner_file_name)}
+          </p>
+        )}
+      </section>
+
       <section className="space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -550,6 +782,7 @@ export function TeacherBannerPanel({
               fileName={latest.file_name}
               axes={(Array.isArray(latest.axes) ? latest.axes : []) as unknown as BannerAxisScore[]}
               total={Number(latest.total)}
+              onUse={addNote}
             />
             <div className="flex flex-wrap items-center gap-3 rounded-lg bg-muted p-3 text-sm">
               <span>
@@ -605,7 +838,7 @@ export function TeacherBannerPanel({
               Nota final = Nota bruta − (dias de atraso × {formatPoints(perDay)}).
             </p>
           </div>
-          {!open && project.banner_file_path && !creating && (
+          {!open && project.banner_file_path && !creating && !approval && (
             <Button variant="outline" onClick={() => setCreating(true)}>
               <PenLine /> Nova devolutiva da versão {version}
             </Button>
@@ -617,8 +850,18 @@ export function TeacherBannerPanel({
         {project.banner_file_path && (
           <BannerFileLink path={project.banner_file_path} name={`Versão atual: ${project.banner_file_name ?? "arquivo"}`} />
         )}
-        {creating && !open && (
-          <ReviewForm groupId={groupId} project={project} existing={null} onDone={() => setCreating(false)} />
+        {creating && !open && !approval && (
+          <ReviewForm
+            groupId={groupId}
+            project={project}
+            existing={null}
+            notes={notes}
+            onNotes={setNotes}
+            onDone={() => {
+              setCreating(false);
+              setNotes("");
+            }}
+          />
         )}
         {reviews.length > 0 && (
           <ul className="space-y-3">
@@ -626,7 +869,14 @@ export function TeacherBannerPanel({
               <ReviewCard key={r.id} review={r} perDay={perDay}>
                 {!r.resubmitted_at && (
                   <div className="flex flex-wrap gap-2">
-                    <Button size="sm" variant="outline" onClick={() => setEditing((v) => !v)}>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        if (!editing) setNotes(r.notes ?? "");
+                        setEditing(!editing);
+                      }}
+                    >
                       <PenLine /> {editing ? "Fechar edição" : "Editar"}
                     </Button>
                     <Button size="sm" variant="ghost" onClick={() => remove.mutate(r)} disabled={remove.isPending}>
@@ -635,7 +885,40 @@ export function TeacherBannerPanel({
                   </div>
                 )}
                 {!r.resubmitted_at && editing && (
-                  <ReviewForm groupId={groupId} project={project} existing={r} onDone={() => setEditing(false)} />
+                  <ReviewForm
+                    groupId={groupId}
+                    project={project}
+                    existing={r}
+                    notes={notes}
+                    onNotes={setNotes}
+                    onDone={() => {
+                      setEditing(false);
+                      setNotes("");
+                    }}
+                  />
+                )}
+                {!r.resubmitted_at && (
+                  <div className="space-y-2 rounded-md bg-muted p-3">
+                    <p className="text-sm font-medium text-foreground">Avisar a equipe no WhatsApp</p>
+                    {notices.length === 0 ? (
+                      <p className="text-xs text-muted-foreground">Nenhum integrante deste grupo tem WhatsApp cadastrado.</p>
+                    ) : (
+                      <>
+                        <div className="flex flex-wrap gap-2">
+                          {notices.map((n) => (
+                            <Button key={n.phone} asChild size="sm" variant="outline">
+                              <a href={waLink(n.phone, n.text)} target="_blank" rel="noopener noreferrer">
+                                <MessageCircle /> {n.name}
+                              </a>
+                            </Button>
+                          ))}
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                          Abre o seu WhatsApp com a mensagem pronta (projeto, versão e prazo). É só conferir e enviar.
+                        </p>
+                      </>
+                    )}
+                  </div>
                 )}
                 {r.resubmitted_at && (
                   <BannerComparisonBlock
@@ -649,6 +932,9 @@ export function TeacherBannerPanel({
           </ul>
         )}
       </section>
+    </div>
+        </div>
+      </div>
     </div>
   );
 }

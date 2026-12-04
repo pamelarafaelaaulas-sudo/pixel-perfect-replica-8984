@@ -290,6 +290,49 @@ export type Database = {
           },
         ]
       }
+      banner_print_approvals: {
+        Row: {
+          approved_at: string
+          approved_by: string
+          file_name: string | null
+          file_path: string
+          group_id: string
+          project_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          approved_at?: string
+          approved_by: string
+          file_name?: string | null
+          file_path: string
+          group_id: string
+          project_id: string
+        }
+        Update: {
+          approved_at?: string
+          approved_by?: string
+          file_name?: string | null
+          file_path?: string
+          group_id?: string
+          project_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "banner_print_approvals_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "banner_print_approvals_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: true
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       banner_reviews: {
         Row: {
           annotated_file_name: string | null

@@ -85,7 +85,7 @@ function BannerTemplatePage() {
             })}
           </div>
           <TemplateEditor key={`${cls.id}-${JSON.stringify([cls.banner_template_url, cls.banner_size, cls.banner_sections, cls.banner_instructions])}`} cls={cls} others={classes.filter((c) => c.id !== cls.id)} />
-          <GroupBanners classId={cls.id} templateUrl={cls.banner_template_url} codeLabel={cls.code_label} />
+          <GroupBanners classId={cls.id} templateUrl={cls.banner_template_url} codeLabel={cls.code_label} classLabel={cls.name} />
         </>
       )}
     </>

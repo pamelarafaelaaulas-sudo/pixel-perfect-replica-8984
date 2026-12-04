@@ -19,6 +19,7 @@ import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TeacherBannerPanel } from "@/components/banner-cycle";
+import { projectCode } from "@/lib/project-code";
 import { ExternalFairsTag } from "@/components/external-fairs";
 import { TeacherDiaryTab } from "@/components/diary";
 import { TeacherFairPanel } from "@/components/fair-accreditation";
@@ -375,6 +376,9 @@ function TeacherGroupPage() {
               perDay={perDay}
               grade={(group.grades ?? []).find((g) => g.trimester === 3) ?? null}
               delivered={(project.phase_submissions ?? []).some((s) => s.phase_number === BANNER_PHASE)}
+              groupName={group.group_name}
+              code={projectCode(project.area_code, cls.code_label, project.code_number)}
+              members={members.map((m) => ({ name: m.profiles?.name, whatsapp: m.whatsapp }))}
             />
           ) : (
             <p>Sem projeto.</p>

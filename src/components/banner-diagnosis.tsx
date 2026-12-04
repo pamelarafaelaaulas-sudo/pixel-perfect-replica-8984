@@ -8,6 +8,7 @@ import {
   Lightbulb,
   Loader2,
   MessageSquareQuote,
+  MessageSquarePlus,
   Palette,
   RefreshCw,
   Sparkles,
@@ -30,6 +31,7 @@ import {
   type BannerFeedback,
   type Severity,
 } from "@/lib/banner-review";
+import { annotationNote, diagnosisNotes } from "@/lib/banner-print";
 import { formatPoints } from "@/lib/penalty";
 import { fmtDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -108,6 +110,14 @@ function Block({ icon: Icon, title, children }: { icon: typeof Star; title: stri
   );
 }
 
+function UseButton({ onClick }: { onClick: () => void }) {
+  return (
+    <Button type="button" variant="outline" size="sm" className="h-7 shrink-0 px-2 text-xs" onClick={onClick}>
+      <MessageSquarePlus /> Adicionar à devolutiva
+    </Button>
+  );
+}
+
 /** Methodology flowchart drawn as boxes, plus the Mermaid code to copy. */
 function Flowchart({ steps }: { steps: string[] }) {
   if (steps.length === 0) return null;
@@ -141,6 +151,7 @@ export function DiagnosisView({
   fileName,
   axes,
   total,
+  onUse,
 }: {
   feedback: BannerFeedback;
   createdAt: string;
@@ -148,9 +159,12 @@ export function DiagnosisView({
   fileName: string | null;
   axes?: BannerAxisScore[];
   total?: number;
+  /** Teacher only: sends one AI finding to her own feedback text. */
+  onUse?: (text: string) => void;
 }) {
   const reasons = criticalReasons(f);
   const axisComment = (key: string) => f.axisComments.find((a) => a.key === key)?.comment ?? "";
+  const checkNotes = onUse ? diagnosisNotes({ ...f, annotations: [] }) : [];
   const sortedNotes = [...f.annotations].sort(
     (a, b) => ["critico", "atencao", "destaque"].indexOf(a.severity) - ["critico", "atencao", "destaque"].indexOf(b.severity),
   );
@@ -223,6 +237,16 @@ export function DiagnosisView({
             ))}
           </ul>
         )}
+        {onUse && checkNotes.length > 0 && (
+          <ul className="space-y-1.5 rounded-lg bg-muted p-3">
+            {checkNotes.map((n) => (
+              <li key={n} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 text-sm">
+                <span className="min-w-0 text-foreground">{n}</span>
+                <UseButton onClick={() => onUse(n)} />
+              </li>
+            ))}
+          </ul>
+        )}
       </Block>
 
       {sortedNotes.length > 0 && (
@@ -238,6 +262,11 @@ export function DiagnosisView({
                     {a.section && <span className="font-normal normal-case tracking-normal text-muted-foreground">· {a.section}</span>}
                   </p>
                   <p className="mt-1 text-foreground">{a.note}</p>
+                  {onUse && a.severity !== "destaque" && (
+                    <div className="mt-2">
+                      <UseButton onClick={() => onUse(annotationNote(a))} />
+                    </div>
+                  )}
                 </li>
               );
             })}
@@ -290,7 +319,14 @@ export function DiagnosisView({
         <Block icon={Lightbulb} title="Discussão dos resultados: sugestões de reescrita">
           <ol className="ml-5 list-decimal space-y-1 text-sm text-muted-foreground">
             {f.rewriteSuggestions.map((s) => (
-              <li key={s}>{s}</li>
+              <li key={s}>
+                {s}
+                {onUse && (
+                  <span className="ml-2 inline-block align-middle">
+                    <UseButton onClick={() => onUse(`Sugestão de reescrita: ${s}`)} />
+                  </span>
+                )}
+              </li>
             ))}
           </ol>
         </Block>
