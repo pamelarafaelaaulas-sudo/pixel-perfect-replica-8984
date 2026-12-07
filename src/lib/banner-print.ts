@@ -1,5 +1,6 @@
 import { normalizePhone } from "./reminders";
 import type { BannerFeedback } from "./banner-review";
+import { fmtDateTime } from "./format";
 
 /** Characters no print shop computer accepts in a file name (Windows is the strictest). */
 const FORBIDDEN = /[\\/:*?"<>|\u0000-\u001f]/g;
@@ -187,6 +188,29 @@ export function printStatus(b: {
   if (b.reviews.some((r) => !r.resubmitted_at)) return "ajustes";
   if (b.reviews.length > 0) return "reavaliar";
   return "analise";
+}
+
+/**
+ * The banner's situation and the deadline of the version the group still owes, read from the feedback rounds
+ * themselves: sending, editing or cancelling a round changes it everywhere with nothing else to update.
+ */
+export function bannerSituation(
+  b: { hasFile: boolean; approved: boolean; reviews: { resubmit_due_at: string; resubmitted_at: string | null }[] },
+  now: Date = new Date(),
+): { status: PrintStatus; label: string; version: number; dueAt: string | null; overdue: boolean; detail: string | null } {
+  const status = printStatus(b);
+  // Each answered or open round stands for one more version: with 1 round the group owes (or sent) V2.
+  const version = b.reviews.length + 1;
+  const open = status === "ajustes" ? (b.reviews.find((r) => !r.resubmitted_at) ?? null) : null;
+  const overdue = !!open && new Date(open.resubmit_due_at).getTime() < now.getTime();
+  const detail = open
+    ? overdue
+      ? `V${version} atrasada · o prazo era ${fmtDateTime(open.resubmit_due_at)}`
+      : `V${version} até ${fmtDateTime(open.resubmit_due_at)}`
+    : status === "reavaliar"
+      ? `V${version} entregue`
+      : null;
+  return { status, label: PRINT_STATUS_LABEL[status], version, dueAt: open?.resubmit_due_at ?? null, overdue, detail };
 }
 
 /* ---------------- Correction queue ---------------- */

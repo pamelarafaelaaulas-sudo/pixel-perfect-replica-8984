@@ -6,7 +6,7 @@ import { TeacherBannerPanel } from "@/components/banner-cycle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { classBannersQuery, groupDetailQuery } from "@/lib/queries";
-import { PRINT_STATUS_LABEL, needsCorrection, nextToCorrect, printStatus, sortQueue, type PrintStatus } from "@/lib/banner-print";
+import { PRINT_STATUS_LABEL, bannerSituation, needsCorrection, nextToCorrect, sortQueue, type PrintStatus } from "@/lib/banner-print";
 import { criticalReasons, parseBannerFeedback } from "@/lib/banner-review";
 import { BANNER_PHASE } from "@/lib/phases";
 import { projectCode } from "@/lib/project-code";
@@ -31,6 +31,9 @@ export type QueueRow = {
   /** When the banner started waiting on the teacher. */
   since: string | null;
   critical: boolean;
+  /** "V2 até …" while the group owes a version, "V2 entregue" when it arrived. */
+  detail: string | null;
+  overdue: boolean;
 };
 
 type QueueClass = { id: string; name: string; code_label: string | null };
@@ -42,7 +45,8 @@ export function useBannerQueue(classes: QueueClass[]): { rows: QueueRow[]; loadi
     (results[i]?.data ?? []).map((g): QueueRow => {
       const p = g.projects;
       const reviews = p?.banner_reviews ?? [];
-      const status = printStatus({ hasFile: !!p?.banner_file_path, approved: !!p?.banner_print_approvals, reviews });
+      const situation = bannerSituation({ hasFile: !!p?.banner_file_path, approved: !!p?.banner_print_approvals, reviews });
+      const status = situation.status;
       const delivered = p?.phase_submissions.find((s) => s.phase_number === BANNER_PHASE)?.submitted_at ?? null;
       const resent = reviews.map((r) => r.resubmitted_at).filter((d): d is string => !!d).sort().at(-1) ?? null;
       const diag = [...(p?.banner_diagnoses ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
@@ -53,6 +57,8 @@ export function useBannerQueue(classes: QueueClass[]): { rows: QueueRow[]; loadi
         classId: c.id,
         className: c.name,
         status,
+        detail: situation.detail,
+        overdue: situation.overdue,
         since: status === "reavaliar" ? resent : status === "analise" ? delivered : null,
         critical: !!diag && diag.file_path === p?.banner_file_path && criticalReasons(parseBannerFeedback(diag.feedback)).length > 0,
       };
@@ -138,6 +144,11 @@ export function BannerQueue({
                   <Badge variant={STATUS_BADGE[r.status]}>{PRINT_STATUS_LABEL[r.status]}</Badge>
                   {r.since && needsCorrection(r.status) && <span className="text-xs text-muted-foreground">{fmtAgo(r.since)}</span>}
                 </span>
+                {r.detail && r.status === "ajustes" && (
+                  <span className={cn("mt-1 block text-xs", r.overdue ? "font-medium text-destructive" : "text-muted-foreground")}>
+                    {r.detail}
+                  </span>
+                )}
               </button>
             </li>
           ))}
@@ -154,9 +165,12 @@ export function BannerQueue({
           <div className="mb-4 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
             <div className="min-w-0">
               <h2 className="truncate text-xl font-semibold">{current.name}</h2>
-              <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+              <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                 <span>{[current.code, current.className].filter(Boolean).join(" · ")}</span>
                 <Badge variant={STATUS_BADGE[current.status]}>{PRINT_STATUS_LABEL[current.status]}</Badge>
+                {current.detail && (
+                  <span className={current.overdue ? "font-medium text-destructive" : undefined}>{current.detail}</span>
+                )}
                 <Link
                   to="/professora/grupo/$groupId"
                   params={{ groupId: current.id }}
@@ -164,7 +178,7 @@ export function BannerQueue({
                 >
                   Página do grupo <ExternalLink className="size-3" />
                 </Link>
-              </p>
+              </div>
             </div>
             <div className="flex shrink-0 gap-2">
               <Button variant="outline" size="sm" disabled={!prev} onClick={() => prev && onSelect(prev.id)}>

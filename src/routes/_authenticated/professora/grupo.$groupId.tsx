@@ -20,6 +20,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TeacherBannerPanel } from "@/components/banner-cycle";
 import { projectCode } from "@/lib/project-code";
+import { bannerSituation } from "@/lib/banner-print";
 import { ExternalFairsTag } from "@/components/external-fairs";
 import { TeacherDiaryTab } from "@/components/diary";
 import { TeacherFairPanel } from "@/components/fair-accreditation";
@@ -140,13 +141,29 @@ function TeacherGroupPage() {
     perDay,
   });
   const penalties = bimesterPenalties(lateness.phases);
+  const banner = bannerSituation({
+    hasFile: !!project?.banner_file_path,
+    approved: !!project?.banner_print_approvals,
+    reviews: project?.banner_reviews ?? [],
+  });
   const diaryWindow = diaryReviewWindow(cls);
   const diaryOpen = isDiaryReviewOpen(diaryWindow);
 
   return (
     <>
       <PageHeader
-        eyebrow={`Grupo · ${cls.name}`}
+        eyebrow={
+          <>
+            Grupo · {cls.name}
+            {banner.status !== "sem_arquivo" && (
+              <span className={banner.overdue ? "text-destructive" : undefined}>
+                {" "}
+                · Banner: {banner.label}
+                {banner.detail ? ` · ${banner.detail}` : ""}
+              </span>
+            )}
+          </>
+        }
         title={
           <span className="inline-flex items-center gap-2">
             {group.group_name}

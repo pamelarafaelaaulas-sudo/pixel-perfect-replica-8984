@@ -1,5 +1,6 @@
 /** Colored alerts on the student home: red = critical, yellow = attention, green = success. Pure and tested. */
 import { PHASES } from "./phases";
+import { fmtDateTime } from "./format";
 
 export type AlertTone = "red" | "yellow" | "green";
 export type StudentAlert = { tone: AlertTone; title: string; detail: string };
@@ -48,7 +49,7 @@ export function studentAlerts(i: AlertInput): StudentAlert[] {
   for (const r of open) {
     const left = new Date(r.resubmit_due_at).getTime() - now;
     if (r.label === "Banner" || left < 0)
-      out.push({ tone: "red", title: `${r.label} devolvido com correções`, detail: left < 0 ? "O prazo de reenvio passou — enviem a nova versão o quanto antes." : "Leiam a devolutiva da professora e enviem a nova versão." });
+      out.push({ tone: "red", title: `${r.label} devolvido com correções`, detail: left < 0 ? `O prazo de reenvio era ${fmtDateTime(r.resubmit_due_at)} — enviem a nova versão o quanto antes.` : `Leiam a devolutiva da professora e enviem a nova versão até ${fmtDateTime(r.resubmit_due_at)}.` });
     else
       out.push({ tone: "yellow", title: `Reenvio pendente: ${r.label}`, detail: left <= RESUBMIT_SOON_DAYS * DAY ? `Faltam ${Math.ceil(left / DAY)} dia(s) para reenviar.` : "Há uma devolutiva esperando a nova versão." });
   }

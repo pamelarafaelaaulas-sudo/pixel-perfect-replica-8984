@@ -10,6 +10,7 @@ import {
   printStatus,
   reviewNotices,
   uniqueFileNames,
+  bannerSituation,
   needsCorrection,
   nextToCorrect,
   sortQueue,
@@ -221,5 +222,47 @@ describe("correction queue", () => {
     expect(nextToCorrect(q, null)?.id).toBe("novo-antigo");
     expect(nextToCorrect([{ id: "a", status: "analise" as const }], "a")).toBeNull();
     expect(nextToCorrect([{ id: "a", status: "liberado" as const }], null)).toBeNull();
+  });
+});
+
+describe("bannerSituation", () => {
+  const now = new Date("2026-10-10T12:00:00Z");
+  const file = { hasFile: true, approved: false };
+
+  it("a sent feedback round turns the banner into 'Requer ajustes' with the V2 deadline", () => {
+    const before = bannerSituation({ ...file, reviews: [] }, now);
+    expect(before.status).toBe("analise");
+    expect(before.dueAt).toBeNull();
+    const after = bannerSituation({ ...file, reviews: [{ resubmit_due_at: "2026-10-17T21:00:00Z", resubmitted_at: null }] }, now);
+    expect(after.status).toBe("ajustes");
+    expect(after.label).toBe("Requer ajustes");
+    expect(after.version).toBe(2);
+    expect(after.dueAt).toBe("2026-10-17T21:00:00Z");
+    expect(after.overdue).toBe(false);
+    expect(after.detail).toMatch(/^V2 até /);
+  });
+
+  it("follows a changed deadline and marks it overdue once it passes", () => {
+    const s = bannerSituation({ ...file, reviews: [{ resubmit_due_at: "2026-10-09T21:00:00Z", resubmitted_at: null }] }, now);
+    expect(s.overdue).toBe(true);
+    expect(s.detail).toMatch(/^V2 atrasada/);
+  });
+
+  it("asks for V3 in a second round and drops the deadline when the group answers or the round is cancelled", () => {
+    const answered = { resubmit_due_at: "2026-10-05T21:00:00Z", resubmitted_at: "2026-10-04T10:00:00Z" };
+    const second = bannerSituation({ ...file, reviews: [answered, { resubmit_due_at: "2026-10-20T21:00:00Z", resubmitted_at: null }] }, now);
+    expect(second.version).toBe(3);
+    expect(second.dueAt).toBe("2026-10-20T21:00:00Z");
+    const back = bannerSituation({ ...file, reviews: [answered] }, now);
+    expect(back.status).toBe("reavaliar");
+    expect(back.dueAt).toBeNull();
+    expect(back.detail).toBe("V2 entregue");
+    expect(bannerSituation({ ...file, reviews: [] }, now).detail).toBeNull();
+  });
+
+  it("a released banner has no deadline", () => {
+    const s = bannerSituation({ hasFile: true, approved: true, reviews: [] }, now);
+    expect(s.status).toBe("liberado");
+    expect(s.dueAt).toBeNull();
   });
 });

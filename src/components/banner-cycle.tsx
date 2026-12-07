@@ -67,6 +67,17 @@ import { bannerComparisonsQuery, bannerDiagnosesQuery, bannerGuidanceQuery, bann
 import { daysLate, formatPoints, phasePenalty } from "@/lib/penalty";
 import { fmtDateTime } from "@/lib/format";
 import { format } from "date-fns";
+import type { QueryClient } from "@tanstack/react-query";
+
+/**
+ * After a feedback round or a print release changes: the group's page, every teacher list that shows the banner
+ * situation or counts the V2 deadline (queue, class, grades, exports) and the class pages are read again.
+ */
+function refreshBanner(qc: QueryClient, groupId: string) {
+  qc.invalidateQueries({ queryKey: ["group", groupId] });
+  qc.invalidateQueries({ queryKey: ["teacher"] });
+  qc.invalidateQueries({ queryKey: ["class"] });
+}
 
 type Review = Database["public"]["Tables"]["banner_reviews"]["Row"];
 type ProjectBanner = {
@@ -577,8 +588,7 @@ function ReviewForm({
     onSuccess: () => {
       toast.success(existing ? "Devolutiva atualizada" : "Devolutiva enviada ao grupo");
       setFile(null);
-      qc.invalidateQueries({ queryKey: ["group", groupId] });
-      qc.invalidateQueries({ queryKey: ["teacher", "banners"] });
+      refreshBanner(qc, groupId);
       onDone?.();
     },
     onError: (e: Error) => toast.error(e.message),
@@ -771,8 +781,7 @@ export function TeacherBannerPanel({
     },
     onSuccess: () => {
       toast.success("Devolutiva cancelada");
-      qc.invalidateQueries({ queryKey: ["group", groupId] });
-      qc.invalidateQueries({ queryKey: ["teacher", "banners"] });
+      refreshBanner(qc, groupId);
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -793,8 +802,7 @@ export function TeacherBannerPanel({
     onSuccess: () => {
       toast.success("Banner liberado para a gráfica");
       setCreating(false);
-      qc.invalidateQueries({ queryKey: ["group", groupId] });
-      qc.invalidateQueries({ queryKey: ["teacher", "banners"] });
+      refreshBanner(qc, groupId);
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -805,8 +813,7 @@ export function TeacherBannerPanel({
     },
     onSuccess: () => {
       toast.success("Liberação retirada. O banner voltou para a correção.");
-      qc.invalidateQueries({ queryKey: ["group", groupId] });
-      qc.invalidateQueries({ queryKey: ["teacher", "banners"] });
+      refreshBanner(qc, groupId);
     },
     onError: (e: Error) => toast.error(e.message),
   });

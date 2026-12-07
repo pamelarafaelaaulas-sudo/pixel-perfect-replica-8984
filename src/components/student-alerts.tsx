@@ -12,7 +12,8 @@ const STYLE: Record<AlertTone, { box: string; icon: typeof AlertTriangle }> = {
 };
 
 export function StudentAlerts({ groupId }: { groupId: string }) {
-  const { data: g } = useQuery(groupDetailQuery(groupId));
+  // Read again every minute, so a feedback round the teacher just sent (and its deadline) shows up without a reload.
+  const { data: g } = useQuery({ ...groupDetailQuery(groupId), refetchInterval: 60_000 });
   const { data: lastDiary } = useQuery(lastDiaryDateQuery(groupId));
   if (!g) return null;
   const p = Array.isArray(g.projects) ? g.projects[0] : g.projects;
