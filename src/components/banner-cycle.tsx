@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -41,6 +41,9 @@ import {
 } from "@/components/ui/alert-dialog";
 import { BUCKET, BannerFileLink, bannerFileProblem, safeFileName } from "@/components/banner-stage";
 import { BannerViewer } from "@/components/banner-viewer";
+import { BannerReportButton } from "@/components/banner-report";
+import { overlayMarks } from "@/lib/banner-overlay";
+import type { ReportRound } from "@/lib/banner-report";
 import { DiagnoseButton, DiagnosisRunning, DiagnosisView, useDiagnoseBanner } from "@/components/banner-diagnosis";
 import { syncBannerToDrive } from "@/lib/banner-drive.functions";
 import { fileFingerprint, parseBannerFeedback, responseProblem, type BannerAxisScore } from "@/lib/banner-review";
@@ -76,6 +79,15 @@ type ProjectBanner = {
 };
 
 const byRoundDesc = (a: Review, b: Review) => b.round - a.round;
+
+const reportRounds = (reviews: Review[]): ReportRound[] =>
+  reviews.map((r) => ({
+    round: r.round,
+    notes: r.notes ?? "",
+    due: fmtDateTime(r.resubmit_due_at),
+    resubmittedAt: r.resubmitted_at ? fmtDateTime(r.resubmitted_at) : null,
+    response: r.student_response,
+  }));
 
 /** "Enviada com 2 dias de atraso: −1,0 ponto na nota do banner." */
 function lateText(days: number, penalty: number) {
@@ -239,10 +251,14 @@ export function StudentBannerCorrector({
   groupId,
   project,
   perDay,
+  groupName,
+  code,
 }: {
   groupId: string;
   project: ProjectBanner;
   perDay: number;
+  groupName: string;
+  code: string | null;
 }) {
   const qc = useQueryClient();
   const guidance = useQuery(bannerGuidanceQuery(groupId));
@@ -293,11 +309,30 @@ export function StudentBannerCorrector({
               Pré-avaliação para a FETEC/MS e a FECITMS, comparando o banner com o projeto escrito. A professora faz a validação final.
             </p>
           </div>
-          <DiagnoseButton
-            groupId={groupId}
-            hasFile={!!project.banner_file_path}
-            label={latest && !stale ? "Refazer diagnóstico" : "Pedir diagnóstico"}
-          />
+          <div className="flex flex-wrap gap-2">
+            {latest && (
+              <BannerReportButton
+                path={latest.file_path}
+                input={{
+                  audience: "student",
+                  groupName,
+                  code,
+                  version: latest.version,
+                  diagnosedAt: fmtDateTime(latest.created_at),
+                  fileName: latest.file_name,
+                  feedback: parseBannerFeedback(latest.feedback),
+                  grade: null,
+                  releasedAt: project.banner_print_approvals ? fmtDateTime(project.banner_print_approvals.approved_at) : null,
+                  rounds: reportRounds(reviews),
+                }}
+              />
+            )}
+            <DiagnoseButton
+              groupId={groupId}
+              hasFile={!!project.banner_file_path}
+              label={latest && !stale ? "Refazer diagnóstico" : "Pedir diagnóstico"}
+            />
+          </div>
         </div>
         <DiagnosisRunning groupId={groupId} />
         {stale && <p className="text-sm text-warning-foreground">O arquivo mudou depois deste diagnóstico. Peça um novo.</p>}
@@ -311,6 +346,7 @@ export function StudentBannerCorrector({
             createdAt={latest.created_at}
             version={latest.version}
             fileName={latest.file_name}
+            bannerPath={latest.file_path}
           />
         ) : (
           <p className="text-sm italic text-muted-foreground">
@@ -699,6 +735,8 @@ export function TeacherBannerPanel({
   const stale = !!latest && latest.file_path !== project.banner_file_path;
   const version = reviews.filter((r) => r.resubmitted_at).length + 1;
   const findings = latest && !stale ? quickFindings(parseBannerFeedback(latest.feedback)) : null;
+  // Marks belong to the file the AI read; on a newer file they would point to the wrong places.
+  const marks = useMemo(() => (latest && !stale ? overlayMarks(parseBannerFeedback(latest.feedback).annotations) : undefined), [latest, stale]);
 
   const validate = useMutation({
     mutationFn: async (score: number) => {
@@ -827,6 +865,7 @@ export function TeacherBannerPanel({
           <BannerViewer
             path={project.banner_file_path}
             fileName={project.banner_file_name}
+            marks={marks}
             className="min-h-0 border-b border-border lg:border-b-0 lg:border-r"
           />
         )}
@@ -935,8 +974,26 @@ export function TeacherBannerPanel({
               axes={(Array.isArray(latest.axes) ? latest.axes : []) as unknown as BannerAxisScore[]}
               total={Number(latest.total)}
               onUse={addNote}
+              bannerPath={latest.file_path}
             />
             <div className="flex flex-wrap items-center gap-3 rounded-lg bg-muted p-3 text-sm">
+              <BannerReportButton
+                path={latest.file_path}
+                input={{
+                  audience: "teacher",
+                  groupName,
+                  code,
+                  version: latest.version,
+                  diagnosedAt: fmtDateTime(latest.created_at),
+                  fileName: latest.file_name,
+                  feedback: parseBannerFeedback(latest.feedback),
+                  axes: (Array.isArray(latest.axes) ? latest.axes : []) as unknown as BannerAxisScore[],
+                  total: Number(latest.total),
+                  grade: grade ? Number(grade.score) : null,
+                  releasedAt: approval ? fmtDateTime(approval.approved_at) : null,
+                  rounds: reportRounds(reviews),
+                }}
+              />
               <span>
                 Nota do 3º bimestre lançada:{" "}
                 <strong>{grade ? formatPoints(Number(grade.score)) : "nenhuma"}</strong>

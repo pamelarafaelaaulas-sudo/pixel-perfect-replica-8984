@@ -124,6 +124,7 @@ function FairsPage() {
         { header: "Responsável", key: "gn", width: 28 },
         { header: "Tel. responsável", key: "gp", width: 16 },
         { header: "Restrição alimentar", key: "d", width: 28 },
+        { header: "Termo de imagem", key: "t", width: 16 },
         { header: "Turma", key: "c", width: 14 },
         { header: "Grupo", key: "g", width: 22 },
         { header: "Feiras", key: "f", width: 22 },
@@ -134,7 +135,7 @@ function FairsPage() {
         const proj = Array.isArray(a.groups?.projects) ? a.groups.projects[0] : a.groups?.projects;
         ws.addRow({
           n: a.full_name, cpf: formatCpf(a.cpf), b: a.birth_date ? a.birth_date.split("-").reverse().join("/") : "",
-          s: a.shirt_size, w: a.whatsapp ?? "", gn: a.guardian_name ?? "", gp: a.guardian_phone ?? "", d: a.dietary ?? "",
+          s: a.shirt_size, w: a.whatsapp ?? "", gn: a.guardian_name ?? "", gp: a.guardian_phone ?? "", d: a.dietary ?? "", t: a.image_term_path ? "Enviado" : "Pendente",
           c: a.groups?.classes?.name ?? "", g: a.groups?.group_name ?? "", f: (proj?.external_fairs ?? []).join(" + "),
         });
       });

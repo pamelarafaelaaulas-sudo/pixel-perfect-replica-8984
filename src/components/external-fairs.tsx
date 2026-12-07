@@ -1,9 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Download, Trophy } from "lucide-react";
+import { ClipboardList, Download, Lock, Trophy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { downloadBannerModel, useFairData } from "@/components/fair-accreditation";
 import { toast } from "sonner";
-import { FairAttendees } from "@/components/fair-attendees";
+import { Link } from "@tanstack/react-router";
+import { fairAccess } from "@/lib/fair-attendees";
 import { supabase } from "@/integrations/supabase/client";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -72,7 +73,13 @@ export function ExternalFairsCard({
             </Button>
           ))}
           {fairs.length === 0 && <p className="text-xs text-warning-foreground">Marque pelo menos uma feira.</p>}
-          {fairs.length > 0 && <FairAttendees groupId={groupId} />}
+          {fairs.length > 0 && (
+            <Button asChild size="sm" variant={fairAccess(fairData?.approval?.status) === "liberado" ? "default" : "outline"} className="w-full">
+              <Link to="/aluno/feira/$groupId" params={{ groupId }}>
+                {fairAccess(fairData?.approval?.status) === "liberado" ? <ClipboardList /> : <Lock />} Inscrição e documentação
+              </Link>
+            </Button>
+          )}
         </div>
       )}
     </div>

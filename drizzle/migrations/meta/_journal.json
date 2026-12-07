@@ -505,6 +505,13 @@
       "when": 1796398672777,
       "tag": "0071_banner_print_approval",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1796669401349,
+      "tag": "0072_fair_registration_lock",
+      "breakpoints": true
     }
   ]
 }

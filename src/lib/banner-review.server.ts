@@ -9,6 +9,7 @@ import {
   type BannerAxisScore,
   type BannerFeedback,
 } from "./banner-review";
+import { boxFromGrid } from "./banner-overlay";
 import { QUICK_KEYS, QUICK_NOTES, isQuickKey, type BannerFix, type QuickKey } from "./banner-print";
 
 const axis = z.object({ score: z.number(), comment: z.string() });
@@ -32,6 +33,7 @@ const schema = z.object({
       section: z.string(),
       note: z.string(),
       topic: z.enum(["outro", ...QUICK_KEYS]),
+      box: z.array(z.number()),
     }),
   ),
   rewrite_suggestions: z.array(z.string()),
@@ -68,7 +70,8 @@ ANOTAÇÕES (como a professora revisando à caneta): 4 a 10 itens em "annotation
 - severity "critico" (precisa corrigir antes da impressão: faltam as 3 referências, falta o código, modelo violado, seção ausente, dado incoerente), "atencao" (dicas de tipografia, contraste, excesso de texto, redação) ou "destaque" (o que ficou ótimo);
 - section: a seção do banner (ex.: "Cabeçalho", "Resultados e discussão");
 - note: a observação, curta e concreta, citando o trecho ou elemento exato do banner (ex.: o autor e o ano da citação, a frase em 1ª pessoa, o gráfico sem legenda);
-- topic: o assunto da observação, um destes: ${QUICK_NOTES.map((q) => `"${q.key}" (${q.label.toLowerCase()})`).join(", ")} ou "outro".
+- topic: o assunto da observação, um destes: ${QUICK_NOTES.map((q) => `"${q.key}" (${q.label.toLowerCase()})`).join(", ")} ou "outro";
+- box: onde está, na PRIMEIRA página do banner, o trecho ou elemento de que a observação fala, como [ymin, xmin, ymax, xmax] em uma grade de 0 a 1000 (0,0 = canto superior esquerdo; 1000,1000 = canto inferior direito). Marque só o trecho exato (a frase, a citação, o gráfico, o bloco do cabeçalho), nunca o banner inteiro. Se a observação é sobre algo que FALTA no banner ou você não consegue localizar, use lista vazia [].
 
 MENTORIA:
 - summary: 2 a 3 frases encorajadoras com a visão geral.
@@ -164,6 +167,7 @@ export async function generateBannerDiagnosis(args: {
         section: a.section.trim(),
         note: a.note.trim(),
         ...(isQuickKey(a.topic) ? { topic: a.topic } : {}),
+        ...(boxFromGrid(a.box) ? { box: boxFromGrid(a.box)! } : {}),
       }))
       .filter((a) => a.note)
       .slice(0, 12),

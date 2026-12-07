@@ -81,11 +81,11 @@ import { fmtDateTime, whatsappLink } from "@/lib/format";
 import { bimesterBase, bimesterPenalties, formatPoints, gradeAfterPenalty, projectLateness } from "@/lib/penalty";
 import { BannerStage } from "@/components/banner-stage";
 import { StudentBannerCorrector } from "@/components/banner-cycle";
+import { projectCode } from "@/lib/project-code";
 import { EthicsScreening } from "@/components/ethics-screening";
 import { ExternalFairsCard } from "@/components/external-fairs";
 import { DiaryVideoStep, ReferencesVideoStep } from "@/components/video-trail";
 import { DiaryCard } from "@/components/diary";
-import { StudentFairCard } from "@/components/fair-accreditation";
 import { bannerBrief } from "@/lib/banner";
 import { ProjectAreaPicker, ProjectCodeTag } from "@/components/project-code";
 import { ProjectDocxButton } from "@/components/project-docx";
@@ -668,7 +668,13 @@ function StudentProjectPage() {
           )}
 
           {isBanner && (
-            <StudentBannerCorrector groupId={groupId} project={project} perDay={Number(cls.late_penalty_per_day)} />
+            <StudentBannerCorrector
+              groupId={groupId}
+              project={project}
+              perDay={Number(cls.late_penalty_per_day)}
+              groupName={group.group_name}
+              code={projectCode(project.area_code, cls.code_label, project.code_number)}
+            />
           )}
 
           {!isBanner && (
@@ -691,8 +697,7 @@ function StudentProjectPage() {
           <Fold title="Todas as etapas e prazos">
             <PhaseTimeline phases={lateness.phases} active={selected} onSelect={setSelected} />
           </Fold>
-          <Fold title="Credenciamento da feira"><StudentFairCard groupId={groupId} /></Fold>
-          <Fold title="Diário de bordo"><DiaryCard groupId={groupId} studentId={me?.id ?? ""} /></Fold>
+                    <Fold title="Diário de bordo"><DiaryCard groupId={groupId} studentId={me?.id ?? ""} /></Fold>
           <Fold title="Check-in semanal e monitoria"><GroupCheckin groupId={groupId} editable onDone={live.notifyCheckin} /></Fold>
           <Fold title="Participação em feiras externas"><ExternalFairsCard
             projectId={project.id}

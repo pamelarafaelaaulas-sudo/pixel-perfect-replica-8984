@@ -833,6 +833,9 @@ export type Database = {
           group_id: string
           guardian_name: string | null
           guardian_phone: string | null
+          image_term_name: string | null
+          image_term_path: string | null
+          image_term_uploaded_at: string | null
           shirt_size: string
           student_id: string
           updated_at: string
@@ -847,6 +850,9 @@ export type Database = {
           group_id: string
           guardian_name?: string | null
           guardian_phone?: string | null
+          image_term_name?: string | null
+          image_term_path?: string | null
+          image_term_uploaded_at?: string | null
           shirt_size: string
           student_id: string
           updated_at?: string
@@ -860,6 +866,9 @@ export type Database = {
           group_id?: string
           guardian_name?: string | null
           guardian_phone?: string | null
+          image_term_name?: string | null
+          image_term_path?: string | null
+          image_term_uploaded_at?: string | null
           shirt_size?: string
           student_id?: string
           updated_at?: string

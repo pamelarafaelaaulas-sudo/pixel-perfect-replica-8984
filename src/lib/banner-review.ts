@@ -1,3 +1,5 @@
+import { parseBox, type Box } from "./banner-overlay";
+
 /** Guide shown before the banner upload (from the teacher's FETEC/MS · FECITMS orientation). */
 export const BANNER_GUIDE = [
   {
@@ -116,8 +118,11 @@ export type BannerFeedback = {
   thirdPersonOk: boolean;
   coherence: { aligned: boolean; divergences: string[] };
   orphanCitations: string[];
-  /** `topic` (newer diagnoses) names the quick note the annotation belongs to; see `annotationTopic`. */
-  annotations: { severity: Severity; section: string; note: string; topic?: string }[];
+  /**
+   * `topic` (newer diagnoses) names the quick note the annotation belongs to; see `annotationTopic`.
+   * `box` (newer diagnoses) is where the note sits on page 1, drawn over the banner by `banner-render.ts`.
+   */
+  annotations: { severity: Severity; section: string; note: string; topic?: string; box?: Box }[];
   rewriteSuggestions: string[];
   visualIdeas: string[];
   canvaPrompts: string[];
@@ -179,7 +184,8 @@ export function parseBannerFeedback(raw: unknown): BannerFeedback {
     annotations: (Array.isArray(o["annotations"]) ? o["annotations"] : []).map((a) => {
       const x = a as Record<string, unknown>;
       const topic = str(x["topic"]);
-      return { severity: sev(x["severity"]), section: str(x["section"]), note: str(x["note"]), ...(topic ? { topic } : {}) };
+      const box = parseBox(x["box"]);
+      return { severity: sev(x["severity"]), section: str(x["section"]), note: str(x["note"]), ...(topic ? { topic } : {}), ...(box ? { box } : {}) };
     }),
     rewriteSuggestions: strs(o["rewriteSuggestions"]),
     visualIdeas: strs(o["visualIdeas"]),

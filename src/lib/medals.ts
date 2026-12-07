@@ -155,3 +155,46 @@ export function studentMedalRanking(classes: RankClass[]) {
   });
   return rankByMedals(rows, (r) => r.name);
 }
+
+/* ---------------- Physical medals: the order for the factory ---------------- */
+
+export type FactoryTeam = { id: string; name: string; className: string; students: number };
+export type FactoryLine = { kind: MedalKind; teams: FactoryTeam[]; medals: number };
+export type FactoryOrder = { lines: FactoryLine[]; total: number };
+
+/** Year-end placement as a medal: 1º ouro, 2º prata, 3º bronze, every other medal-winning team Honra ao Mérito. Tied teams share the place. */
+export function finalAward(position: number, tally: MedalTally): MedalKind | null {
+  if (tally.total === 0) return null;
+  return PODIUM[position - 1] ?? "honra";
+}
+
+/**
+ * One physical medal per student of each awarded team (teams have 1 to 3 students):
+ * two teams of 3 in 1º lugar = 6 gold medals. Teams without students order nothing.
+ */
+export function factoryOrder(awards: { team: FactoryTeam; kind: MedalKind }[]): FactoryOrder {
+  const lines = MEDAL_KINDS.map((kind) => {
+    const teams = awards
+      .filter((a) => a.kind === kind && a.team.students > 0)
+      .map((a) => a.team)
+      .sort((a, b) => a.className.localeCompare(b.className, "pt-BR") || a.name.localeCompare(b.name, "pt-BR"));
+    return { kind, teams, medals: teams.reduce((s, t) => s + t.students, 0) };
+  });
+  return { lines, total: lines.reduce((s, l) => s + l.medals, 0) };
+}
+
+const FACTORY_NAME: Record<MedalKind, string> = { ouro: "Ouro (1º lugar)", prata: "Prata (2º lugar)", bronze: "Bronze (3º lugar)", honra: "Honra ao Mérito" };
+export const factoryMedalName = (k: MedalKind) => FACTORY_NAME[k];
+
+/** The order as plain text, ready to paste in a message to the factory. */
+export function factoryOrderText(title: string, order: FactoryOrder): string {
+  const lines = order.lines.filter((l) => l.medals > 0).map((l) => `- ${FACTORY_NAME[l.kind]}: ${l.medals} medalha(s) — ${l.teams.length} equipe(s)`);
+  return [`Pedido de medalhas — ${title}`, ...lines, `Total: ${order.total} medalha(s)`].join("\n");
+}
+
+/** Spreadsheet rows (one per awarded team) behind the order. */
+export function factoryOrderCsv(order: FactoryOrder): string {
+  const cell = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
+  const rows = order.lines.flatMap((l) => l.teams.map((t) => [FACTORY_NAME[l.kind], t.className, t.name, t.students]));
+  return [["Medalha", "Turma", "Equipe", "Alunos (medalhas)"], ...rows, ["Total", "", "", order.total]].map((r) => r.map(cell).join(";")).join("\r\n");
+}

@@ -38,6 +38,7 @@ import { Route as AuthenticatedProfessoraPlanejamentoRouteImport } from './route
 import { Route as AuthenticatedProfessoraProgressoRouteImport } from './routes/_authenticated/professora/progresso'
 import { Route as AuthenticatedAlunoAvaliacaoGroupIdRouteImport } from './routes/_authenticated/aluno/avaliacao.$groupId'
 import { Route as AuthenticatedAlunoDiarioGroupIdRouteImport } from './routes/_authenticated/aluno/diario.$groupId'
+import { Route as AuthenticatedAlunoFeiraGroupIdRouteImport } from './routes/_authenticated/aluno/feira.$groupId'
 import { Route as AuthenticatedAlunoProjetoGroupIdRouteImport } from './routes/_authenticated/aluno/projeto.$groupId'
 import { Route as AuthenticatedProfessoraAlunoStudentIdRouteImport } from './routes/_authenticated/professora/aluno.$studentId'
 import { Route as AuthenticatedProfessoraGrupoGroupIdRouteImport } from './routes/_authenticated/professora/grupo.$groupId'
@@ -210,6 +211,12 @@ const AuthenticatedAlunoDiarioGroupIdRoute =
     path: '/diario/$groupId',
     getParentRoute: () => AuthenticatedAlunoRouteRoute,
   } as any)
+const AuthenticatedAlunoFeiraGroupIdRoute =
+  AuthenticatedAlunoFeiraGroupIdRouteImport.update({
+    id: '/feira/$groupId',
+    path: '/feira/$groupId',
+    getParentRoute: () => AuthenticatedAlunoRouteRoute,
+  } as any)
 const AuthenticatedAlunoProjetoGroupIdRoute =
   AuthenticatedAlunoProjetoGroupIdRouteImport.update({
     id: '/projeto/$groupId',
@@ -282,6 +289,7 @@ export interface FileRoutesByFullPath {
   '/professora/': typeof AuthenticatedProfessoraIndexRoute
   '/aluno/avaliacao/$groupId': typeof AuthenticatedAlunoAvaliacaoGroupIdRoute
   '/aluno/diario/$groupId': typeof AuthenticatedAlunoDiarioGroupIdRoute
+  '/aluno/feira/$groupId': typeof AuthenticatedAlunoFeiraGroupIdRoute
   '/aluno/projeto/$groupId': typeof AuthenticatedAlunoProjetoGroupIdRoute
   '/professora/aluno/$studentId': typeof AuthenticatedProfessoraAlunoStudentIdRoute
   '/professora/grupo/$groupId': typeof AuthenticatedProfessoraGrupoGroupIdRoute
@@ -317,6 +325,7 @@ export interface FileRoutesByTo {
   '/professora': typeof AuthenticatedProfessoraIndexRoute
   '/aluno/avaliacao/$groupId': typeof AuthenticatedAlunoAvaliacaoGroupIdRoute
   '/aluno/diario/$groupId': typeof AuthenticatedAlunoDiarioGroupIdRoute
+  '/aluno/feira/$groupId': typeof AuthenticatedAlunoFeiraGroupIdRoute
   '/aluno/projeto/$groupId': typeof AuthenticatedAlunoProjetoGroupIdRoute
   '/professora/aluno/$studentId': typeof AuthenticatedProfessoraAlunoStudentIdRoute
   '/professora/grupo/$groupId': typeof AuthenticatedProfessoraGrupoGroupIdRoute
@@ -356,6 +365,7 @@ export interface FileRoutesById {
   '/_authenticated/professora/': typeof AuthenticatedProfessoraIndexRoute
   '/_authenticated/aluno/avaliacao/$groupId': typeof AuthenticatedAlunoAvaliacaoGroupIdRoute
   '/_authenticated/aluno/diario/$groupId': typeof AuthenticatedAlunoDiarioGroupIdRoute
+  '/_authenticated/aluno/feira/$groupId': typeof AuthenticatedAlunoFeiraGroupIdRoute
   '/_authenticated/aluno/projeto/$groupId': typeof AuthenticatedAlunoProjetoGroupIdRoute
   '/_authenticated/professora/aluno/$studentId': typeof AuthenticatedProfessoraAlunoStudentIdRoute
   '/_authenticated/professora/grupo/$groupId': typeof AuthenticatedProfessoraGrupoGroupIdRoute
@@ -395,6 +405,7 @@ export interface FileRouteTypes {
     | '/professora/'
     | '/aluno/avaliacao/$groupId'
     | '/aluno/diario/$groupId'
+    | '/aluno/feira/$groupId'
     | '/aluno/projeto/$groupId'
     | '/professora/aluno/$studentId'
     | '/professora/grupo/$groupId'
@@ -430,6 +441,7 @@ export interface FileRouteTypes {
     | '/professora'
     | '/aluno/avaliacao/$groupId'
     | '/aluno/diario/$groupId'
+    | '/aluno/feira/$groupId'
     | '/aluno/projeto/$groupId'
     | '/professora/aluno/$studentId'
     | '/professora/grupo/$groupId'
@@ -468,6 +480,7 @@ export interface FileRouteTypes {
     | '/_authenticated/professora/'
     | '/_authenticated/aluno/avaliacao/$groupId'
     | '/_authenticated/aluno/diario/$groupId'
+    | '/_authenticated/aluno/feira/$groupId'
     | '/_authenticated/aluno/projeto/$groupId'
     | '/_authenticated/professora/aluno/$studentId'
     | '/_authenticated/professora/grupo/$groupId'
@@ -692,6 +705,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAlunoDiarioGroupIdRouteImport
       parentRoute: typeof AuthenticatedAlunoRouteRoute
     }
+    '/_authenticated/aluno/feira/$groupId': {
+      id: '/_authenticated/aluno/feira/$groupId'
+      path: '/feira/$groupId'
+      fullPath: '/aluno/feira/$groupId'
+      preLoaderRoute: typeof AuthenticatedAlunoFeiraGroupIdRouteImport
+      parentRoute: typeof AuthenticatedAlunoRouteRoute
+    }
     '/_authenticated/aluno/projeto/$groupId': {
       id: '/_authenticated/aluno/projeto/$groupId'
       path: '/projeto/$groupId'
@@ -749,6 +769,7 @@ interface AuthenticatedAlunoRouteRouteChildren {
   AuthenticatedAlunoIndexRoute: typeof AuthenticatedAlunoIndexRoute
   AuthenticatedAlunoAvaliacaoGroupIdRoute: typeof AuthenticatedAlunoAvaliacaoGroupIdRoute
   AuthenticatedAlunoDiarioGroupIdRoute: typeof AuthenticatedAlunoDiarioGroupIdRoute
+  AuthenticatedAlunoFeiraGroupIdRoute: typeof AuthenticatedAlunoFeiraGroupIdRoute
   AuthenticatedAlunoProjetoGroupIdRoute: typeof AuthenticatedAlunoProjetoGroupIdRoute
 }
 
@@ -759,6 +780,7 @@ const AuthenticatedAlunoRouteRouteChildren: AuthenticatedAlunoRouteRouteChildren
     AuthenticatedAlunoAvaliacaoGroupIdRoute:
       AuthenticatedAlunoAvaliacaoGroupIdRoute,
     AuthenticatedAlunoDiarioGroupIdRoute: AuthenticatedAlunoDiarioGroupIdRoute,
+    AuthenticatedAlunoFeiraGroupIdRoute: AuthenticatedAlunoFeiraGroupIdRoute,
     AuthenticatedAlunoProjetoGroupIdRoute:
       AuthenticatedAlunoProjetoGroupIdRoute,
   }

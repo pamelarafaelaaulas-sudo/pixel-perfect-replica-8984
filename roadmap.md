@@ -55,4 +55,7 @@
 - [ ] Live cell-by-cell sync for stage tables and charts (still saved as a whole by whoever edits).
 - [x] Banner correction helpers: quick notes, AI findings into the feedback, side-by-side viewer, print release seal with lock, WhatsApp notice and print-shop names GROUP_CODE (single file and class ZIP). 8 tests pass; teacher session verified viewer, notes, downloads, release, server lock and withdrawal on a test-class group (release withdrawn afterwards).
 - [ ] Verify the WhatsApp notice buttons on a real open feedback round and the student's "liberado" notice with a student session (no round was opened to avoid messaging real students).
-
+- [x] Banner marks drawn over page 1 (boxes, highlights, numbered handwritten notes) and downloadable feedback PDF; teacher flow verified in the app with a real new diagnosis on the test class and the downloaded PDF inspected.
+- [x] Physical medal order for the factory on the medals page (final podium per class or one stage; copy and spreadsheet verified).
+- [x] Student "Inscrição em Feira Externa & Documentação" page, locked until approval (also on the server), with per-member data and signed image term; teacher's Feira tab lists registrations.
+- [ ] Verify the fair registration page and the group's PDF copy with a student's session (only the teacher session was available in this check).

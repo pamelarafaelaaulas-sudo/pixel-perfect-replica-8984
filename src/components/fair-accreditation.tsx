@@ -30,13 +30,13 @@ export function useFairData(groupId: string) {
   });
 }
 
-async function openDoc(path: string) {
+export async function openDoc(path: string) {
   const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, 600);
   if (error || !data) { toast.error("Não foi possível abrir o arquivo."); return; }
   window.open(data.signedUrl, "_blank", "noopener");
 }
 
-async function downloadTemplate(key: string) {
+export async function downloadTemplate(key: string) {
   // Prefer the model the teacher uploaded; fall back to the built-in Word text.
   const { data: own } = await supabase.from("fair_doc_templates").select("file_path").eq("doc_type", key).limit(1).maybeSingle();
   if (own?.file_path) { await openDoc(own.file_path); return; }
@@ -213,6 +213,8 @@ export function TeacherFairPanel({ groupId }: { groupId: string }) {
         </Button>
       </div>
 
+      {approval?.status === "aprovado" && <TeacherAttendees groupId={groupId} />}
+
       {approval?.status === "aprovado" && (
         <div className="space-y-3">
           <div className="flex items-center gap-2">
@@ -246,6 +248,51 @@ export function TeacherFairPanel({ groupId }: { groupId: string }) {
           </ul>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Teacher: who registered to go in person, and each one's signed image-use term. */
+function TeacherAttendees({ groupId }: { groupId: string }) {
+  const { data = [] } = useQuery({
+    queryKey: ["fair-attendees", groupId, "teacher"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("fair_attendees")
+        .select("student_id, full_name, shirt_size, image_term_path, image_term_uploaded_at")
+        .eq("group_id", groupId)
+        .order("full_name");
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+  return (
+    <div className="space-y-3">
+      <h3 className="text-lg font-semibold">Inscrições dos integrantes</h3>
+      {data.length === 0 ? (
+        <p className="text-sm italic text-muted-foreground">Nenhum integrante preencheu a inscrição ainda.</p>
+      ) : (
+        <ul className="space-y-2">
+          {data.map((a) => (
+            <li key={a.student_id} className="flex flex-wrap items-center gap-2 rounded-md border p-3">
+              <span className="min-w-0 flex-1 font-medium">
+                {a.full_name} <span className="font-normal text-muted-foreground">· camiseta {a.shirt_size}</span>
+              </span>
+              {a.image_term_path ? (
+                <>
+                  <Badge>Termo de imagem enviado{a.image_term_uploaded_at ? ` em ${fmtDateTime(a.image_term_uploaded_at)}` : ""}</Badge>
+                  <Button size="sm" variant="outline" onClick={() => openDoc(a.image_term_path!)}>
+                    <Download /> Abrir termo
+                  </Button>
+                </>
+              ) : (
+                <Badge variant="secondary">Termo de imagem pendente</Badge>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="text-xs text-muted-foreground">CPF, WhatsApp e responsável de cada um estão na planilha de inscrições, em Feiras externas.</p>
     </div>
   );
 }

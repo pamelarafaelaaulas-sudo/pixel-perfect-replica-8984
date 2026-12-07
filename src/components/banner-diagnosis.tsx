@@ -1,3 +1,4 @@
+import { useMemo, useState } from "react";
 import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -5,6 +6,7 @@ import {
   ArrowDown,
   CheckCircle2,
   ClipboardCopy,
+  Highlighter,
   Lightbulb,
   Loader2,
   MessageSquareQuote,
@@ -32,6 +34,8 @@ import {
   type Severity,
 } from "@/lib/banner-review";
 import { annotationNote, diagnosisNotes } from "@/lib/banner-print";
+import { overlayMarks } from "@/lib/banner-overlay";
+import { BannerViewer } from "@/components/banner-viewer";
 import { formatPoints } from "@/lib/penalty";
 import { fmtDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -152,6 +156,7 @@ export function DiagnosisView({
   axes,
   total,
   onUse,
+  bannerPath,
 }: {
   feedback: BannerFeedback;
   createdAt: string;
@@ -161,12 +166,16 @@ export function DiagnosisView({
   total?: number;
   /** Teacher only: sends one AI finding to her own feedback text. */
   onUse?: (text: string) => void;
+  /** The file this diagnosis read; with it the marks can be seen drawn over the banner. */
+  bannerPath?: string | null | undefined;
 }) {
+  const [onBanner, setOnBanner] = useState(false);
+  const marks = useMemo(() => overlayMarks(f.annotations), [f.annotations]);
   const reasons = criticalReasons(f);
   const axisComment = (key: string) => f.axisComments.find((a) => a.key === key)?.comment ?? "";
   const checkNotes = onUse ? diagnosisNotes({ ...f, annotations: [] }) : [];
-  const sortedNotes = [...f.annotations].sort(
-    (a, b) => ["critico", "atencao", "destaque"].indexOf(a.severity) - ["critico", "atencao", "destaque"].indexOf(b.severity),
+  const sortedNotes = [...marks].sort(
+    (a, b) => ["critico", "atencao", "destaque"].indexOf(a.severity) - ["critico", "atencao", "destaque"].indexOf(b.severity) || a.n - b.n,
   );
 
   return (
@@ -251,6 +260,24 @@ export function DiagnosisView({
 
       {sortedNotes.length > 0 && (
         <Block icon={MessageSquareQuote} title="Anotações no banner">
+          {bannerPath && (
+            <div className="space-y-2">
+              <Button type="button" variant={onBanner ? "secondary" : "outline"} size="sm" aria-expanded={onBanner} onClick={() => setOnBanner(!onBanner)}>
+                <Highlighter /> {onBanner ? "Fechar o banner com as marcações" : "Ver as marcações sobre o banner"}
+              </Button>
+              {onBanner && (
+                <>
+                  <BannerViewer path={bannerPath} fileName={fileName} marks={marks} className="h-[75vh] overflow-hidden rounded-lg border border-border" />
+                  {!marks.some((m) => m.box) && (
+                    <p className="text-xs text-muted-foreground">
+                      Este diagnóstico é anterior às marcações com posição: as anotações aparecem ao lado do banner. Refaça o diagnóstico
+                      para que cada uma aponte para o trecho.
+                    </p>
+                  )}
+                </>
+              )}
+            </div>
+          )}
           <ul className="grid gap-2 md:grid-cols-2">
             {sortedNotes.map((a, i) => {
               const st = SEVERITY_STYLE[a.severity];
@@ -258,6 +285,7 @@ export function DiagnosisView({
               return (
                 <li key={`${i}-${a.note}`} className={cn("rounded-lg border p-3 text-sm", st.box)}>
                   <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-foreground">
+                    <span className="grid size-5 place-items-center rounded-full bg-foreground font-mono text-[11px] text-background">{a.n}</span>
                     <Icon className="size-3.5" /> {SEVERITY_LABEL[a.severity]}
                     {a.section && <span className="font-normal normal-case tracking-normal text-muted-foreground">· {a.section}</span>}
                   </p>

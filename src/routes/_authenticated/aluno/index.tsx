@@ -2,7 +2,7 @@ import { brMobileProblem, maskBrPhone } from "@/lib/phone";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
-import { ArrowRight, GraduationCap, KeyRound, Plus, Users, ShoppingBag } from "lucide-react";
+import { ArrowRight, GraduationCap, KeyRound, Plus, Trophy, Users, ShoppingBag } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
@@ -119,6 +119,13 @@ function StudentHome() {
         </section>
 
         <div className="space-y-6">
+          {memberships.map((m) => m.groups && (
+            <Button key={`feira-${m.id}`} asChild variant="outline" className="h-auto w-full whitespace-normal py-2">
+              <Link to="/aluno/feira/$groupId" params={{ groupId: m.groups.id }}>
+                <Trophy /> Inscrição em feira externa e documentação{memberships.length > 1 ? ` · ${m.groups.group_name}` : ""}
+              </Link>
+            </Button>
+          ))}
           {me?.isMonitor && <Button asChild variant="outline" className="w-full"><Link to="/monitor"><GraduationCap /> Minhas tutorias · Monitor (3ª série)</Link></Button>}
           <JoinClass defaultWhatsapp={me?.whatsapp ?? ""} />
           {!me?.isMonitor && <RedeemMonitorInvite />}

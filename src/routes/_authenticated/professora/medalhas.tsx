@@ -15,6 +15,7 @@ import { medalScoreboardQuery } from "@/lib/queries";
 import { rankByMedals, scoreboardRankings } from "@/lib/medals";
 import { formatPoints } from "@/lib/penalty";
 import { MedalCounts, MedalRules, MedalScoreboards } from "@/components/medals";
+import { MedalFactoryOrder } from "@/components/medal-factory";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/professora/medalhas")({
@@ -66,6 +67,7 @@ function MedalsPage() {
       return ranked ? g.members.map((m) => ({ studentId: m.id, name: m.name, groupName: g.name, classId: c.id, className: c.name, tally: ranked.tally })) : [];
     })), (r) => r.name);
   }, [all, classId, scoreboard]);
+  const teamSizes = useMemo(() => Object.fromEntries(all.flatMap((c) => c.groups.map((g) => [g.id, g.members.length]))), [all]);
   const leaders = rows.filter((r) => r.position === 1 && r.tally.total > 0);
 
   return (
@@ -97,6 +99,8 @@ function MedalsPage() {
 
       <MedalPools classes={classes.map((c) => ({ id: c.id, name: c.name, medal_pool: c.medal_pool }))} />
       <div className="mb-6"><MedalScoreboards rows={scoreboard} classId={classId === "all" ? undefined : classId} /></div>
+
+      <MedalFactoryOrder rows={scoreboard} students={teamSizes} classId={classId === "all" ? undefined : classId} />
 
       {leaders.length > 0 && (
         <div className="mb-6 flex flex-wrap items-center gap-2 rounded-lg border border-highlight bg-highlight/20 p-4">

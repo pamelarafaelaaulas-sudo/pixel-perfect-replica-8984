@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupMedalRanking, scoreboardRankings, poolMedals, stageMedals, studentMedalRanking, tallyMedals } from "./medals";
+import { factoryOrder, factoryOrderCsv, factoryOrderText, finalAward, groupMedalRanking, scoreboardRankings, poolMedals, stageMedals, studentMedalRanking, tallyMedals } from "./medals";
 
 const due = "2026-03-10T23:59:00-04:00";
 const schedules = [{ phase_number: 1, due_date: due }];
@@ -131,5 +131,39 @@ describe("quality competition", () => {
     const filtered = scoreboardRankings(rows, "b");
     expect(filtered.groups.map((g) => [g.id, g.tally.points])).toEqual([["g-b", 2]]);
     expect(filtered.classes.map((c) => [c.id, c.tally.points, c.position])).toEqual([["a", 3, 1], ["b", 2, 2]]);
+  });
+});
+
+describe("physical medals for the factory", () => {
+  const team = (id: string, students: number, className = "1º A") => ({ id, name: `Equipe ${id}`, className, students });
+
+  it("orders one medal per student: 2 teams of 3 in 1º lugar = 6 gold medals", () => {
+    const order = factoryOrder([
+      { team: team("a", 3), kind: "ouro" },
+      { team: team("b", 3), kind: "ouro" },
+      { team: team("c", 2), kind: "prata" },
+      { team: team("d", 1), kind: "honra" },
+      { team: team("vazia", 0), kind: "bronze" },
+    ]);
+    expect(order.lines.map((l) => [l.kind, l.teams.length, l.medals])).toEqual([
+      ["ouro", 2, 6],
+      ["prata", 1, 2],
+      ["bronze", 0, 0],
+      ["honra", 1, 1],
+    ]);
+    expect(order.total).toBe(9);
+    expect(factoryOrderText("Classificação final", order)).toBe(
+      "Pedido de medalhas — Classificação final\n- Ouro (1º lugar): 6 medalha(s) — 2 equipe(s)\n- Prata (2º lugar): 2 medalha(s) — 1 equipe(s)\n- Honra ao Mérito: 1 medalha(s) — 1 equipe(s)\nTotal: 9 medalha(s)",
+    );
+    expect(factoryOrderCsv(order).split("\r\n")).toHaveLength(6);
+  });
+
+  it("turns the final placement into a medal, tied teams sharing the place, and gives none to a team without medals", () => {
+    const t = (points: number) => ({ ...tallyMedals([]), total: points > 0 ? 1 : 0, points });
+    expect(finalAward(1, t(3))).toBe("ouro");
+    expect(finalAward(1, t(3))).toBe("ouro");
+    expect(finalAward(3, t(1))).toBe("bronze");
+    expect(finalAward(4, t(0.5))).toBe("honra");
+    expect(finalAward(5, t(0))).toBeNull();
   });
 });

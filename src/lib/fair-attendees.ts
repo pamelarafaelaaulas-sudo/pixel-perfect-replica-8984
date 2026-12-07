@@ -54,3 +54,29 @@ export function attendeeProblem(f: AttendeeForm, now = new Date()): string | nul
   }
   return null;
 }
+
+/** The student's "Inscrição em Feira Externa & Documentação" stays locked until the teacher approves the group (mirrored by RLS on `fair_attendees`). */
+export type FairAccess = "aguardando" | "ajustes" | "recusado" | "liberado";
+
+export function fairAccess(status: string | null | undefined): FairAccess {
+  if (status === "aprovado") return "liberado";
+  if (status === "ajustes" || status === "recusado") return status;
+  return "aguardando";
+}
+
+export const TERM_MAX_BYTES = 15 * 1024 * 1024;
+const TERM_TYPES = ["application/pdf", "image/png", "image/jpeg"];
+
+/** The signed image-use term: a scan or photo, PDF/JPG/PNG up to 15 MB. */
+export function termFileProblem(file: { size: number; type: string }): string | null {
+  if (!TERM_TYPES.includes(file.type)) return "Envie o termo assinado em PDF, JPG ou PNG.";
+  if (file.size === 0) return "O arquivo está vazio.";
+  if (file.size > TERM_MAX_BYTES) return "O arquivo passa de 15 MB.";
+  return null;
+}
+
+/** A registration is complete only with the signed image-use term of that student. */
+export function registrationProgress(attendees: { image_term_path: string | null }[]): { registered: number; complete: number; pending: number } {
+  const complete = attendees.filter((a) => !!a.image_term_path).length;
+  return { registered: attendees.length, complete, pending: attendees.length - complete };
+}

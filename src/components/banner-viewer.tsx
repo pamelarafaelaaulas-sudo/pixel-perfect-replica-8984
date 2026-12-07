@@ -1,37 +1,30 @@
 import { useEffect, useState } from "react";
-import { Loader2, Minus, Plus, RotateCcw } from "lucide-react";
+import { Highlighter, Loader2, Minus, Plus, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { fetchBannerBlob } from "@/lib/banner-files";
+import type { OverlayMark } from "@/lib/banner-overlay";
 import { cn } from "@/lib/utils";
 
 const MAX_PAGES = 3;
-const TARGET_WIDTH = 2200;
 const ZOOMS = [50, 75, 100, 150, 200, 300, 400] as const;
 
-/** PDF pages drawn as images, so the banner zooms the same way on every device. */
-async function pdfToImages(blob: Blob): Promise<string[]> {
-  const pdfjs = await import("pdfjs-dist");
-  const { default: workerUrl } = await import("pdfjs-dist/build/pdf.worker.min.mjs?url");
-  pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
-  const pdf = await pdfjs.getDocument({ data: await blob.arrayBuffer() }).promise;
-  const urls: string[] = [];
-  for (let n = 1; n <= Math.min(pdf.numPages, MAX_PAGES); n++) {
-    const page = await pdf.getPage(n);
-    const base = page.getViewport({ scale: 1 });
-    const viewport = page.getViewport({ scale: Math.min(4, TARGET_WIDTH / base.width) });
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.ceil(viewport.width);
-    canvas.height = Math.ceil(viewport.height);
-    await page.render({ canvas, canvasContext: canvas.getContext("2d")!, viewport }).promise;
-    const png = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", 0.9));
-    if (png) urls.push(URL.createObjectURL(png));
-  }
-  return urls;
-}
-
 /** The group's banner file shown inside the page, with zoom, next to the correction. */
-export function BannerViewer({ path, fileName, className }: { path: string; fileName: string | null; className?: string }) {
+export function BannerViewer({
+  path,
+  fileName,
+  className,
+  marks,
+}: {
+  path: string;
+  fileName: string | null;
+  className?: string;
+  /** Correction marks of the diagnosis of this same file, drawn over page 1. */
+  marks?: OverlayMark[] | undefined;
+}) {
   const [pages, setPages] = useState<string[] | null>(null);
+  const [marked, setMarked] = useState<string | null>(null);
+  const [showMarks, setShowMarks] = useState(true);
+  const hasMarks = !!marks && marks.length > 0;
   const [failed, setFailed] = useState(false);
   const [zoom, setZoom] = useState<number>(100);
 
@@ -42,8 +35,8 @@ export function BannerViewer({ path, fileName, className }: { path: string; file
     setFailed(false);
     (async () => {
       const blob = await fetchBannerBlob(path);
-      const isPdf = blob.type === "application/pdf" || /\.pdf$/i.test(path);
-      made = isPdf ? await pdfToImages(blob) : [URL.createObjectURL(blob)];
+      const { bannerPageUrls } = await import("@/lib/banner-render");
+      made = await bannerPageUrls(blob, path, MAX_PAGES);
       if (alive) setPages(made);
       else made.forEach((u) => URL.revokeObjectURL(u));
     })().catch((e) => {
@@ -56,6 +49,27 @@ export function BannerViewer({ path, fileName, className }: { path: string; file
     };
   }, [path]);
 
+  const first = pages?.[0];
+  useEffect(() => {
+    if (!first || !marks || marks.length === 0 || !showMarks) {
+      setMarked(null);
+      return;
+    }
+    let alive = true;
+    let url: string | null = null;
+    (async () => {
+      const { canvasJpeg, drawBannerOverlay, loadImage } = await import("@/lib/banner-render");
+      const blob = await canvasJpeg(await drawBannerOverlay(await loadImage(first), marks), 0.9);
+      url = URL.createObjectURL(blob);
+      if (alive) setMarked(url);
+      else URL.revokeObjectURL(url);
+    })().catch((e) => console.warn("Banner marks failed", e));
+    return () => {
+      alive = false;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [first, marks, showMarks]);
+
   const step = (dir: 1 | -1) => {
     const i = ZOOMS.findIndex((z) => z >= zoom);
     const next = ZOOMS[Math.min(ZOOMS.length - 1, Math.max(0, (i === -1 ? ZOOMS.length - 1 : i) + dir))];
@@ -67,6 +81,17 @@ export function BannerViewer({ path, fileName, className }: { path: string; file
       <div className="flex items-center justify-between gap-2 border-b border-border bg-card px-3 py-2">
         <p className="min-w-0 truncate text-sm text-muted-foreground">{fileName ?? "Banner do grupo"}</p>
         <div className="flex shrink-0 items-center gap-1">
+          {hasMarks && (
+            <Button
+              type="button"
+              variant={showMarks ? "secondary" : "outline"}
+              size="sm"
+              aria-pressed={showMarks}
+              onClick={() => setShowMarks(!showMarks)}
+            >
+              <Highlighter /> Marcações
+            </Button>
+          )}
           <Button type="button" variant="outline" size="icon" aria-label="Diminuir zoom" onClick={() => step(-1)} disabled={zoom <= ZOOMS[0]}>
             <Minus />
           </Button>
@@ -102,8 +127,8 @@ export function BannerViewer({ path, fileName, className }: { path: string; file
             {pages.map((src, i) => (
               <img
                 key={src}
-                src={src}
-                alt={`Banner do grupo, página ${i + 1}`}
+                src={i === 0 && marked ? marked : src}
+                alt={i === 0 && marked ? "Banner do grupo com as marcações da correção" : `Banner do grupo, página ${i + 1}`}
                 className="block w-full rounded-sm border border-border bg-white shadow-sm"
               />
             ))}
