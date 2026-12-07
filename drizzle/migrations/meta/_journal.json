@@ -519,6 +519,13 @@
       "when": 1796670561178,
       "tag": "0073_reward_item_images",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1796670760236,
+      "tag": "0074_reward_images_read_bound_to_caller",
+      "breakpoints": true
     }
   ]
 }
