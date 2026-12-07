@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Bell } from "lucide-react";
+import { Bell, ChevronDown } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
@@ -33,6 +33,7 @@ const phaseName = (n: number) => PHASES.find((p) => p.number === n)?.name ?? `Et
 export function RecentDeliveries() {
   const { data = [] } = useQuery({ queryKey: ["teacher", "recent-deliveries"], queryFn: fetchRecent, refetchInterval: 60_000 });
   const [seenAt, setSeenAt] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
   const known = useRef<Set<string> | null>(null);
 
   useEffect(() => { setSeenAt(localStorage.getItem(SEEN_KEY) ?? new Date(0).toISOString()); }, []);
@@ -50,31 +51,42 @@ export function RecentDeliveries() {
   const markRead = () => { const now = new Date().toISOString(); localStorage.setItem(SEEN_KEY, now); setSeenAt(now); };
 
   return (
-    <section className="mb-6 rounded-xl border bg-card p-4 shadow-sm">
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 font-semibold">
-          <Bell className="size-5 text-primary" /> Entregas recentes
-          {unread > 0 && <span className="rounded-full bg-destructive px-2 py-0.5 text-xs text-destructive-foreground">{unread} nova{unread > 1 ? "s" : ""}</span>}
-        </h2>
-        {unread > 0 && <Button size="sm" variant="ghost" onClick={markRead}>Marcar como vistas</Button>}
+    <section className="mb-6 rounded-xl border bg-card shadow-sm">
+      <div className="flex items-center justify-between gap-2 px-4 py-2">
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
+          className="flex min-w-0 flex-1 items-center gap-2 py-1 text-left font-semibold"
+        >
+          <Bell className="size-4 shrink-0 text-primary" />
+          <span className="truncate">Entregas recentes</span>
+          {unread > 0 && <span className="shrink-0 rounded-full bg-destructive px-2 py-0.5 text-xs text-destructive-foreground">{unread} nova{unread > 1 ? "s" : ""}</span>}
+          <ChevronDown className={`size-4 shrink-0 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`} />
+        </button>
+        {open && unread > 0 && <Button size="sm" variant="ghost" onClick={markRead}>Marcar como vistas</Button>}
       </div>
-      {data.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Nenhuma entrega ainda.</p>
-      ) : (
-        <ul className="divide-y">
-          {data.slice(0, 8).map((r) => (
-            <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-              <div>
-                {r.submitted_at > seenAt && <span className="mr-2 inline-block size-2 rounded-full bg-destructive" />}
-                <strong>{r.groupName}</strong> entregou <strong>{phaseName(r.phase_number)}</strong>
-                <span className="text-muted-foreground"> · {r.className} · {new Date(r.submitted_at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</span>
-              </div>
-              <Button size="sm" variant="outline" asChild>
-                <Link to="/professora/grupo/$groupId" params={{ groupId: r.groupId }}>Ver entrega</Link>
-              </Button>
-            </li>
-          ))}
-        </ul>
+      {open && (
+        <div className="max-h-72 overflow-y-auto border-t px-4 pb-2">
+          {data.length === 0 ? (
+            <p className="py-3 text-sm text-muted-foreground">Nenhuma entrega ainda.</p>
+          ) : (
+            <ul className="divide-y">
+              {data.slice(0, 8).map((r) => (
+                <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                  <div className="min-w-0">
+                    {r.submitted_at > seenAt && <span className="mr-2 inline-block size-2 rounded-full bg-destructive" />}
+                    <strong>{r.groupName}</strong> entregou <strong>{phaseName(r.phase_number)}</strong>
+                    <span className="text-muted-foreground"> · {r.className} · {new Date(r.submitted_at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</span>
+                  </div>
+                  <Button size="sm" variant="outline" asChild>
+                    <Link to="/professora/grupo/$groupId" params={{ groupId: r.groupId }}>Ver entrega</Link>
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       )}
     </section>
   );
