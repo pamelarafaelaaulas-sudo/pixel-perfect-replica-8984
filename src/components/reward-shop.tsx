@@ -1,11 +1,12 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { Candy, Check, Gift, PackageCheck, Pencil, Plus, ShoppingBag, Wallet } from "lucide-react";
+import { Candy, Check, Gift, ImagePlus, PackageCheck, Pencil, Plus, ShoppingBag, Trash2, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { rewardShopQuery } from "@/lib/reward-queries";
-import { ACTIVITY_COINS, canRedeem, orderMonth, physicalRewardLimitReached, rewardPoints } from "@/lib/reward-rules";
+import { ACTIVITY_COINS, REWARD_IMAGE_TYPES, canRedeem, orderMonth, physicalRewardLimitReached, rewardImageProblem, rewardPoints } from "@/lib/reward-rules";
+import { removeRewardImage, uploadRewardImage } from "@/lib/reward-image";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,7 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 
-type Item = Database["public"]["Tables"]["reward_items"]["Row"];
+type Item = Database["public"]["Tables"]["reward_items"]["Row"] & { image_url: string | null };
 
 export function RewardShop({ userId, teacher = false }: { userId: string; teacher?: boolean }) {
   const { data } = useSuspenseQuery(rewardShopQuery(userId, teacher));
@@ -74,7 +75,7 @@ export function RewardShop({ userId, teacher = false }: { userId: string; teache
         {teacher && <div className="flex items-center justify-between gap-3"><h2 className="text-xl font-semibold">Itens e serviços</h2><Button onClick={() => setEditing("new")}><Plus /> Novo item</Button></div>}
         {items.length === 0 && <div className="py-12 text-center"><Gift className="mx-auto size-10 text-primary" /><h2 className="mt-3 text-xl font-semibold">{teacher ? "Seu catálogo está vazio" : "Novas recompensas em breve"}</h2><p className="mt-2 text-sm text-muted-foreground">{teacher ? "Pirulito, broche, caneta ou um serviço: defina o custo em FlowCoins para publicar." : "A professora ainda não publicou itens nesta loja."}</p></div>}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{items.map((item) => <article key={item.id} className="flex flex-col rounded-lg border border-border bg-card p-5">
-          <div className="mb-4 flex aspect-[3/1] items-center justify-center rounded-md bg-secondary text-secondary-foreground">{item.name.toLowerCase().includes("pirulito") ? <Candy className="size-10" /> : <Gift className="size-10" />}</div>
+          {item.image_url ? <img src={item.image_url} alt={`Foto de ${item.name}`} loading="lazy" className="mb-4 aspect-[4/3] w-full rounded-md bg-secondary object-cover" /> : <div className="mb-4 flex aspect-[3/1] items-center justify-center rounded-md bg-secondary text-secondary-foreground">{item.name.toLowerCase().includes("pirulito") ? <Candy className="size-10" /> : <Gift className="size-10" />}</div>}
           <div className="flex flex-wrap items-center gap-2"><Badge variant="secondary">{item.category === "serviço" ? "Serviço" : "Objeto"}</Badge>{!item.active && <Badge variant="outline">Pausado</Badge>}</div>
           <h3 className="mt-3 break-words text-xl font-semibold">{item.name}</h3><p className="mt-2 flex-1 whitespace-pre-wrap break-words text-sm text-muted-foreground">{item.description}</p>
           <p className="my-4 text-lg font-semibold text-primary">{rewardPoints(item.cost)} FlowCoins</p>
@@ -93,17 +94,38 @@ export function RewardShop({ userId, teacher = false }: { userId: string; teache
         </article>)}</div>}
       </TabsContent>
     </Tabs>
-    <Dialog open={!!confirm} onOpenChange={(open) => { if (!open && !redeem.isPending) setConfirm(null); }}><DialogContent><DialogHeader><DialogTitle>Confirmar resgate</DialogTitle></DialogHeader>{confirm && <><p className="break-words">{confirm.name} · <strong>{rewardPoints(confirm.cost)} FlowCoins</strong></p><p className="text-sm text-muted-foreground">Saldo após o resgate: {rewardPoints((wallet?.balance ?? 0) - confirm.cost)} FlowCoins. Entrega na última aula do mês.</p><DialogFooter><Button variant="outline" disabled={redeem.isPending} onClick={() => setConfirm(null)}>Cancelar</Button><Button disabled={redeem.isPending} onClick={() => redeem.mutate(confirm.id)}>{redeem.isPending ? "Confirmando…" : "Confirmar resgate"}</Button></DialogFooter></>}</DialogContent></Dialog>
+    <Dialog open={!!confirm} onOpenChange={(open) => { if (!open && !redeem.isPending) setConfirm(null); }}><DialogContent><DialogHeader><DialogTitle>Confirmar resgate</DialogTitle></DialogHeader>{confirm && <>{confirm.image_url && <img src={confirm.image_url} alt={`Foto de ${confirm.name}`} className="max-h-56 w-full rounded-md bg-secondary object-contain" />}<p className="break-words">{confirm.name} · <strong>{rewardPoints(confirm.cost)} FlowCoins</strong></p><p className="text-sm text-muted-foreground">Saldo após o resgate: {rewardPoints((wallet?.balance ?? 0) - confirm.cost)} FlowCoins. Entrega na última aula do mês.</p><DialogFooter><Button variant="outline" disabled={redeem.isPending} onClick={() => setConfirm(null)}>Cancelar</Button><Button disabled={redeem.isPending} onClick={() => redeem.mutate(confirm.id)}>{redeem.isPending ? "Confirmando…" : "Confirmar resgate"}</Button></DialogFooter></>}</DialogContent></Dialog>
     {editing && <ItemEditor userId={userId} item={editing === "new" ? null : editing} onClose={() => setEditing(null)} onSaved={refresh} />}
   </div>;
 }
 
 function ItemEditor({ userId, item, onClose, onSaved }: { userId: string; item: Item | null; onClose: () => void; onSaved: () => Promise<unknown> }) {
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [removed, setRemoved] = useState(false);
+  const [preview, setPreview] = useState<string | null>(null);
+  useEffect(() => {
+    if (!photo) { setPreview(null); return; }
+    const url = URL.createObjectURL(photo);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [photo]);
+  const shown = preview ?? (removed ? null : item?.image_url ?? null);
+  function pick(file: File | undefined) {
+    if (!file) return;
+    const problem = rewardImageProblem(file);
+    if (problem) { toast.error(problem); return; }
+    setPhoto(file); setRemoved(false);
+  }
   const save = useMutation({
     mutationFn: async (values: { name: string; description: string; cost: number; category: string }) => {
       if (!canRedeem(values.cost, values.cost)) throw new Error("Informe um custo em FlowCoins maior que zero.");
-      const result = item ? await supabase.from("reward_items").update(values).eq("id", item.id) : await supabase.from("reward_items").insert({ ...values, teacher_id: userId });
-      if (result.error) throw result.error;
+      const old = item?.image_path ?? null;
+      const uploaded = photo ? await uploadRewardImage(userId, photo) : null;
+      const image_path = uploaded ?? (removed ? null : old);
+      const row = { ...values, image_path };
+      const result = item ? await supabase.from("reward_items").update(row).eq("id", item.id) : await supabase.from("reward_items").insert({ ...row, teacher_id: userId });
+      if (result.error) { if (uploaded) await removeRewardImage(uploaded); throw result.error; }
+      if (old && old !== image_path) await removeRewardImage(old);
     },
     onSuccess: async () => { await onSaved(); onClose(); toast.success("Item salvo no catálogo."); },
     onError: (e: Error) => toast.error(e.message),
@@ -112,5 +134,5 @@ function ItemEditor({ userId, item, onClose, onSaved }: { userId: string; item: 
     e.preventDefault(); const f = new FormData(e.currentTarget);
     save.mutate({ name: String(f.get("name")).trim(), description: String(f.get("description")).trim(), cost: Number(String(f.get("cost")).replace(",", ".")), category: String(f.get("category")) });
   }
-  return <Dialog open onOpenChange={(open) => { if (!open && !save.isPending) onClose(); }}><DialogContent><form onSubmit={submit} className="space-y-4"><DialogHeader><DialogTitle>{item ? "Editar item" : "Novo item"}</DialogTitle></DialogHeader><div className="space-y-1"><Label htmlFor="reward-name">Nome</Label><Input id="reward-name" name="name" defaultValue={item?.name ?? ""} placeholder="Ex.: Pirulito" required maxLength={100} /></div><div className="space-y-1"><Label htmlFor="reward-description">Descrição</Label><Textarea id="reward-description" name="description" defaultValue={item?.description ?? ""} /></div><div className="grid grid-cols-2 gap-4"><div className="space-y-1"><Label htmlFor="reward-cost">Custo em FlowCoins</Label><Input id="reward-cost" name="cost" inputMode="decimal" defaultValue={item ? rewardPoints(item.cost) : ""} required /></div><div className="space-y-1"><Label htmlFor="reward-category">Tipo</Label><select id="reward-category" name="category" defaultValue={item?.category ?? "objeto"} className="h-10 w-full rounded-md border border-input bg-background px-2"><option value="objeto">Objeto</option><option value="serviço">Serviço</option></select></div></div><DialogFooter><Button variant="outline" type="button" disabled={save.isPending} onClick={onClose}>Cancelar</Button><Button disabled={save.isPending}>{save.isPending ? "Salvando…" : "Salvar item"}</Button></DialogFooter></form></DialogContent></Dialog>;
+  return <Dialog open onOpenChange={(open) => { if (!open && !save.isPending) onClose(); }}><DialogContent><form onSubmit={submit} className="space-y-4"><DialogHeader><DialogTitle>{item ? "Editar item" : "Novo item"}</DialogTitle></DialogHeader><div className="space-y-1"><Label htmlFor="reward-name">Nome</Label><Input id="reward-name" name="name" defaultValue={item?.name ?? ""} placeholder="Ex.: Pirulito" required maxLength={100} /></div><div className="space-y-1"><Label htmlFor="reward-description">Descrição</Label><Textarea id="reward-description" name="description" defaultValue={item?.description ?? ""} /></div><div className="space-y-2"><Label htmlFor="reward-photo">Foto real do produto (opcional)</Label>{shown && <img src={shown} alt="Prévia da foto do produto" className="max-h-48 w-full rounded-md border border-border bg-secondary object-contain" />}<div className="flex flex-wrap items-center gap-2"><Button asChild variant="outline" size="sm" type="button"><label htmlFor="reward-photo" className="cursor-pointer"><ImagePlus /> {shown ? "Trocar foto" : "Escolher foto"}</label></Button>{shown && <Button variant="ghost" size="sm" type="button" onClick={() => { setPhoto(null); setRemoved(true); }}><Trash2 /> Remover foto</Button>}</div><input id="reward-photo" type="file" accept={REWARD_IMAGE_TYPES.join(",")} className="sr-only" onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} /><p className="text-xs text-muted-foreground">JPG, PNG ou WEBP. Sem foto, o item aparece com o desenho padrão.</p></div><div className="grid grid-cols-2 gap-4"><div className="space-y-1"><Label htmlFor="reward-cost">Custo em FlowCoins</Label><Input id="reward-cost" name="cost" inputMode="decimal" defaultValue={item ? rewardPoints(item.cost) : ""} required /></div><div className="space-y-1"><Label htmlFor="reward-category">Tipo</Label><select id="reward-category" name="category" defaultValue={item?.category ?? "objeto"} className="h-10 w-full rounded-md border border-input bg-background px-2"><option value="objeto">Objeto</option><option value="serviço">Serviço</option></select></div></div><DialogFooter><Button variant="outline" type="button" disabled={save.isPending} onClick={onClose}>Cancelar</Button><Button disabled={save.isPending}>{save.isPending ? "Salvando…" : "Salvar item"}</Button></DialogFooter></form></DialogContent></Dialog>;
 }

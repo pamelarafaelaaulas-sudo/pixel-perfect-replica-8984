@@ -1941,6 +1941,7 @@ export type Database = {
           created_at: string
           description: string
           id: string
+          image_path: string | null
           name: string
           teacher_id: string
         }
@@ -1952,6 +1953,7 @@ export type Database = {
           created_at?: string
           description?: string
           id?: string
+          image_path?: string | null
           name: string
           teacher_id: string
         }
@@ -1962,6 +1964,7 @@ export type Database = {
           created_at?: string
           description?: string
           id?: string
+          image_path?: string | null
           name?: string
           teacher_id?: string
         }

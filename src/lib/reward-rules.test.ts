@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activityCoins, canRedeem, orderMonth, physicalRewardLimitReached, rewardBalance } from "./reward-rules";
+import { activityCoins, canRedeem, fitWithin, orderMonth, physicalRewardLimitReached, rewardBalance, rewardImageProblem } from "./reward-rules";
 
 describe("individual reward wallets", () => {
   it("each student spends only their own balance", () => {
@@ -44,5 +44,19 @@ describe("individual reward wallets", () => {
       { kind: "diario", date: "2026-12-01" }, { kind: "diario", date: "2026-12-01" },
       { kind: "diario", date: "2026-12-02" }, { kind: "checkin", date: "2026-11-30" },
     ])).toBe(40);
+  });
+  it("accepts a real product photo in JPG, PNG or WEBP", () => {
+    expect(rewardImageProblem({ type: "image/jpeg", size: 3_000_000 })).toBeNull();
+    expect(rewardImageProblem({ type: "image/png", size: 1 })).toBeNull();
+    expect(rewardImageProblem({ type: "image/webp", size: 15 * 1024 * 1024 })).toBeNull();
+  });
+  it("refuses files that are not photos, empty or too heavy", () => {
+    expect(rewardImageProblem({ type: "application/pdf", size: 1000 })).toMatch(/JPG/);
+    expect(rewardImageProblem({ type: "image/jpeg", size: 0 })).toMatch(/vazio/);
+    expect(rewardImageProblem({ type: "image/jpeg", size: 15 * 1024 * 1024 + 1 })).toMatch(/15 MB/);
+  });
+  it("shrinks large photos keeping proportion and never enlarges small ones", () => {
+    expect(fitWithin(4000, 3000, 1200)).toEqual({ width: 1200, height: 900 });
+    expect(fitWithin(600, 800, 1200)).toEqual({ width: 600, height: 800 });
   });
 });
