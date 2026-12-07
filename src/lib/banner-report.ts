@@ -109,6 +109,7 @@ export function bannerReport(i: BannerReportInput): BannerReport {
     { kind: "check", ok: f.coherence.aligned, text: f.coherence.aligned ? "Coerente com o projeto escrito." : "Diverge do projeto escrito." },
     { kind: "check", ok: f.orphanCitations.length === 0, text: f.orphanCitations.length === 0 ? "Sem citações órfãs." : "Há citações órfãs (citadas sem referência, ou referências nunca citadas)." },
   ];
+  if (f.templateLeftovers.length > 0) checks.unshift({ kind: "check", ok: false, text: "O banner ainda traz conteúdo do modelo, sem o trabalho do grupo:" }, { kind: "list", items: f.templateLeftovers });
   if (f.coherence.divergences.length > 0) checks.push({ kind: "text", text: "Divergências com o projeto escrito:" }, { kind: "list", items: f.coherence.divergences });
   if (f.orphanCitations.length > 0) checks.push({ kind: "text", text: "Citações órfãs:" }, { kind: "list", items: f.orphanCitations });
   add("Check-up de coerência e ABNT", checks);

@@ -118,6 +118,8 @@ export type BannerFeedback = {
   thirdPersonOk: boolean;
   coherence: { aligned: boolean; divergences: string[] };
   orphanCitations: string[];
+  /** What is still the untouched Canva model (instruction text, example chart, generic code). Empty = the banner is the group's own. */
+  templateLeftovers: string[];
   /**
    * `topic` (newer diagnoses) names the quick note the annotation belongs to; see `annotationTopic`.
    * `box` (newer diagnoses) is where the note sits on page 1, drawn over the banner by `banner-render.ts`.
@@ -134,11 +136,100 @@ export type BannerFeedback = {
 
 export const MIN_REFERENCES = 3;
 
-/** Reasons a banner needs the teacher's attention before printing. Empty = nothing critical. */
-export function criticalReasons(f: Pick<BannerFeedback, "referencesFound" | "templateOk" | "coherence" | "annotations" | "sectionsMissing">): string[] {
+/* ---------------- Zero tolerance for a banner that is still the Canva model ---------------- */
+
+export const TEMPLATE_COPY_REASON = "Ainda é cópia do modelo";
+
+/** Highest score each axis may keep while any content of the model is still on the banner (adds up to 2.5). */
+export const TEMPLATE_COPY_CAPS: Record<BannerAxisKey, number> = { results: 0.5, abnt: 0.5, methodology: 0.5, design: 1 };
+
+const plain = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+/** Wordings that only describe content left over from the model, never a finished banner. */
+const LEFTOVER_PATTERNS: RegExp[] = [
+  /cod\.?\s*turma/,
+  /lorem ipsum/,
+  /placeholder/,
+  /\btextos? de (instrucao|instrucoes|exemplo|orientacao|preenchimento)/,
+  /\b(texto|conteudo|trecho|titulo|grafico|imagem|figura|foto|tabela|dado|resultado|objetivo|codigo|nome)s? (ainda )?(e |sao |esta |estao |parece |parecem )?(o |os |a |as |um |uma |apenas |so |somente )*(padrao|generic[oa]s?|ilustrativ[oa]s?|fictici[oa]s?|provisori[oa]s?|de exemplo|do modelo|do template|do canva)/,
+  /\b(ainda|continua|continuam|permanece|permanecem|manteve|mantiveram)\b.{0,60}\b(do modelo|do template|texto padrao|de exemplo|instruc)/,
+  /\bnao (foi|foram) (preenchid|substituid|editad|personalizad)/,
+  /\b(copia|identico|igual) (ao|do|a) (modelo|template)/,
+  /\b(modelo|template) (em branco|sem alterac|sem edic|nao (foi )?(editado|preenchido))/,
+];
+
+/** True when a sentence written by the AI says that something on the banner is still the model. */
+export function mentionsTemplateLeftover(text: string): boolean {
+  const t = plain(text);
+  return LEFTOVER_PATTERNS.some((r) => {
+    const m = r.exec(t);
+    if (!m) return false;
+    // "O projeto escrito tinha texto de instrução…" is about the written project, not about the banner.
+    const before = t.slice(0, m.index);
+    return !(/projeto (escrito|no pamlab|no feciti)/.test(before) && !/banner/.test(before));
+  });
+}
+
+/**
+ * Everything on the banner that is still the untouched model: what the AI listed, plus any of its own
+ * remarks that say so (a lenient answer cannot hide it). Praise ("destaque") is never read as a leftover.
+ */
+export function templateLeftovers(f: Pick<BannerFeedback, "annotations" | "coherence" | "axisComments" | "summary">, listed: string[] = []): string[] {
   const out: string[] = [];
+  const add = (s: string) => {
+    const v = s.replace(/\s+/g, " ").trim();
+    if (v && !out.some((o) => plain(o) === plain(v))) out.push(v);
+  };
+  listed.forEach(add);
+  for (const a of f.annotations) {
+    if (a.severity !== "destaque" && mentionsTemplateLeftover(a.note)) add(a.section ? `${a.section}: ${a.note}` : a.note);
+  }
+  for (const d of f.coherence.divergences) if (mentionsTemplateLeftover(d)) add(d);
+  if (out.length === 0) {
+    for (const c of [...f.axisComments.map((a) => a.comment), f.summary]) if (mentionsTemplateLeftover(c)) add(c);
+  }
+  return out.slice(0, 8);
+}
+
+/**
+ * The server-side lock: with any leftover of the model, no axis keeps more than `TEMPLATE_COPY_CAPS`
+ * (total at most 2.5), the model and coherence checks fail and the leftover notes turn critical.
+ */
+export function enforceTemplateRule(
+  axes: BannerAxisScore[],
+  feedback: BannerFeedback,
+  listed: string[] = [],
+): { axes: BannerAxisScore[]; feedback: BannerFeedback } {
+  const leftovers = templateLeftovers(feedback, listed);
+  if (leftovers.length === 0) return { axes, feedback: { ...feedback, templateLeftovers: [] } };
+  return {
+    axes: axes.map((a) => ({ ...a, score: Math.min(clampAxis(a.key, a.score), TEMPLATE_COPY_CAPS[a.key]) })),
+    feedback: {
+      ...feedback,
+      templateLeftovers: leftovers,
+      templateOk: false,
+      coherence: {
+        aligned: false,
+        divergences:
+          feedback.coherence.divergences.length > 0
+            ? feedback.coherence.divergences
+            : ["O banner ainda traz conteúdo do modelo, e não o trabalho descrito no projeto escrito."],
+      },
+      annotations: feedback.annotations.map((a) =>
+        a.severity === "atencao" && mentionsTemplateLeftover(a.note) ? { ...a, severity: "critico" as const } : a,
+      ),
+    },
+  };
+}
+
+/** Reasons a banner needs the teacher's attention before printing. Empty = nothing critical. */
+export function criticalReasons(
+  f: Pick<BannerFeedback, "referencesFound" | "templateOk" | "coherence" | "annotations" | "sectionsMissing"> & { templateLeftovers?: string[] },
+): string[] {
+  const out: string[] = [];
+  if ((f.templateLeftovers ?? []).length > 0) out.push(TEMPLATE_COPY_REASON);
   if (f.referencesFound < MIN_REFERENCES) out.push(`Menos de ${MIN_REFERENCES} referências`);
-  if (!f.templateOk) out.push("Modelo oficial alterado");
+  if (!f.templateOk && (f.templateLeftovers ?? []).length === 0) out.push("Modelo oficial alterado");
   if (!f.coherence.aligned) out.push("Diverge do projeto escrito");
   if (f.sectionsMissing.length > 0) out.push("Falta seção obrigatória");
   if (f.annotations.some((a) => a.severity === "critico")) out.push("Erro crítico apontado");
@@ -181,6 +272,7 @@ export function parseBannerFeedback(raw: unknown): BannerFeedback {
     thirdPersonOk: o["thirdPersonOk"] !== false,
     coherence: { aligned: coh["aligned"] !== false, divergences: strs(coh["divergences"]) },
     orphanCitations: strs(o["orphanCitations"]),
+    templateLeftovers: strs(o["templateLeftovers"]),
     annotations: (Array.isArray(o["annotations"]) ? o["annotations"] : []).map((a) => {
       const x = a as Record<string, unknown>;
       const topic = str(x["topic"]);

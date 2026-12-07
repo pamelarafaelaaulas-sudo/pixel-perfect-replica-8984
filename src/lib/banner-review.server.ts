@@ -6,6 +6,7 @@ import {
   bannerTotal,
   clampAxis,
   criticalReasons,
+  enforceTemplateRule,
   type BannerAxisScore,
   type BannerFeedback,
 } from "./banner-review";
@@ -23,6 +24,7 @@ const schema = z.object({
   references_found: z.number(),
   sections_missing: z.array(z.string()),
   template_ok: z.boolean(),
+  template_leftovers: z.array(z.string()),
   third_person_ok: z.boolean(),
   coherence_aligned: z.boolean(),
   coherence_divergences: z.array(z.string()),
@@ -58,6 +60,13 @@ MATRIZ DE AVALIAÇÃO (nota sugerida de 0 a 10; use uma casa decimal; cada eixo 
 - design (máx. 2,0): Design, modelo e estética — modelo oficial mantido (logo da escola, nome da feira, título, código do projeto, cores, delimitadores) e equilíbrio visual sem “muro de texto”; fontes sem serifa, corpo ≥ 24 pt, títulos ≥ 40 pt; imagens e gráficos legíveis com legendas.
 Para cada eixo, dê "score" e "comment" (1 a 2 frases, sem números de nota).
 
+RIGOR — TOLERÂNCIA ZERO PARA CÓPIA DO MODELO (esta regra vale acima de todas as outras):
+Os grupos partem de um modelo do Canva que já vem diagramado, com textos de instrução, títulos e objetivos de exemplo, dados fictícios, gráficos e imagens ilustrativos e um código provisório (ex.: "COD.TURMA-001"). Um banner bonito que ainda traz esse conteúdo NÃO é trabalho do grupo. Antes de dar qualquer nota, confira seção por seção se o conteúdo é do grupo e corresponde ao projeto escrito.
+- template_leftovers: liste CADA parte que ainda é do modelo (uma por item, dizendo a seção e o que é: "Introdução: ainda é o texto de instrução do modelo", "Resultados: gráfico de exemplo do Canva", "Cabeçalho: código provisório COD.TURMA-001", "Objetivos: texto padrão do modelo"). Lista vazia SOMENTE se todo o banner é conteúdo próprio do grupo. Na dúvida entre conteúdo do grupo e conteúdo do modelo, compare com o projeto escrito: se não bate com o projeto, é do modelo.
+- Se template_leftovers tiver qualquer item: results no máximo 0,5; methodology no máximo 0,5; abnt no máximo 0,5; design no máximo 1,0; template_ok = false; coherence_aligned = false; e cada item entra em "annotations" como "critico". Não compense com elogios ao visual: o visual é do modelo, não do grupo.
+- Nunca dê nota por diagramação, cores, organização ou estrutura que já vinham prontas no modelo. Só pontue o que o grupo escreveu, produziu ou escolheu.
+- Seja exigente em todos os eixos: nota alta só para o que está de fato completo e correto. Seção com texto vago, incompleto ou sem dados próprios recebe menos da metade do eixo. Na dúvida, dê a nota mais baixa.
+
 VERIFICAÇÕES:
 - references_found: quantas referências bibliográficas aparecem no banner.
 - sections_missing: seções obrigatórias que faltam (lista vazia se todas estão presentes).
@@ -74,7 +83,7 @@ ANOTAÇÕES (como a professora revisando à caneta): 4 a 10 itens em "annotation
 - box: onde está, na PRIMEIRA página do banner, o trecho ou elemento de que a observação fala, como [ymin, xmin, ymax, xmax] em uma grade de 0 a 1000 (0,0 = canto superior esquerdo; 1000,1000 = canto inferior direito). Marque só o trecho exato (a frase, a citação, o gráfico, o bloco do cabeçalho), nunca o banner inteiro. Se a observação é sobre algo que FALTA no banner ou você não consegue localizar, use lista vazia [].
 
 MENTORIA:
-- summary: 2 a 3 frases encorajadoras com a visão geral.
+- summary: 2 a 3 frases com a visão geral, respeitosas e francas. Se o banner ainda é cópia do modelo, diga isso com clareza na primeira frase, sem elogiar o que veio pronto.
 - rewrite_suggestions: exatamente 3 sugestões de reescrita acadêmica em 3ª pessoa para a discussão dos resultados.
 - visual_ideas: 2 a 4 ideias de recursos visuais (infográfico, mapa mental, gráfico) adequadas à área do trabalho.
 - canva_prompts: exatamente 2 prompts detalhados para o grupo gerar elementos visuais no Canva, escritos SEMPRE em português do Brasil (nunca em inglês).
@@ -161,6 +170,7 @@ export async function generateBannerDiagnosis(args: {
     thirdPersonOk: out.third_person_ok,
     coherence: { aligned: out.coherence_aligned, divergences: clean(out.coherence_divergences, 6) },
     orphanCitations: clean(out.orphan_citations, 8),
+    templateLeftovers: [],
     annotations: out.annotations
       .map((a) => ({
         severity: a.severity,
@@ -190,7 +200,14 @@ export async function generateBannerDiagnosis(args: {
           }
         : null,
   };
-  return { total: bannerTotal(axes), axes, feedback, critical: criticalReasons(feedback).length > 0 };
+  // The lock does not depend on the model being strict: its own remarks about leftover model content cap the grade.
+  const strict = enforceTemplateRule(axes, feedback, clean(out.template_leftovers, 8));
+  return {
+    total: bannerTotal(strict.axes),
+    axes: strict.axes,
+    feedback: strict.feedback,
+    critical: criticalReasons(strict.feedback).length > 0,
+  };
 }
 
 /* ---------------- V(n) × V(n+1) comparison for the teacher ---------------- */

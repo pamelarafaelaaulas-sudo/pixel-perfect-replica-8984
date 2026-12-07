@@ -203,6 +203,20 @@ export function DiagnosisView({
         </div>
       )}
 
+      {f.templateLeftovers.length > 0 && (
+        <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm" role="alert">
+          <p className="font-medium text-foreground">Este banner ainda é cópia do modelo</p>
+          <p className="mt-0.5 text-muted-foreground">
+            Estas partes vieram prontas no modelo do Canva e precisam ser trocadas pelo trabalho do grupo antes de qualquer outra correção:
+          </p>
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-foreground">
+            {f.templateLeftovers.map((t) => (
+              <li key={t}>{t}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       <div className="grid gap-3 md:grid-cols-2">
         {BANNER_AXES.map((a) => {
           const s = axes?.find((x) => x.key === a.key);
