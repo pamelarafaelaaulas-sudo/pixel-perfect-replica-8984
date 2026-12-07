@@ -78,7 +78,7 @@ function Index() {
             {[
               { icon: FlaskConical, text: "Iniciação científica", cls: "-left-6 top-4 bg-info text-info-foreground", delay: "0s" },
               { icon: Presentation, text: "Banner no Canva", cls: "-right-4 top-1/2 bg-highlight text-highlight-foreground", delay: "1.2s" },
-              { icon: Trophy, text: "Pódio & medalhas", cls: "-bottom-6 left-6 bg-primary text-primary-foreground", delay: "2.4s" },
+              { icon: Trophy, text: "Medalhas e recompensas", cls: "-bottom-6 left-6 bg-primary text-primary-foreground", delay: "2.4s" },
             ].map(({ icon: I, text, cls, delay }) => (
               <span
                 key={text}
