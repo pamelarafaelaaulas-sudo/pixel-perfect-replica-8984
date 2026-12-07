@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import { parseBannerFeedback } from "./banner-review";
 import {
   appendNote,
+  annotationTopic,
+  fixNote,
+  quickFindings,
   diagnosisNotes,
   printFileName,
   printStatus,
@@ -103,5 +106,76 @@ describe("printStatus", () => {
     expect(printStatus({ hasFile: true, approved: false, reviews: [answered, open] })).toBe("ajustes");
     expect(printStatus({ hasFile: true, approved: false, reviews: [answered] })).toBe("reavaliar");
     expect(printStatus({ hasFile: true, approved: true, reviews: [answered] })).toBe("liberado");
+  });
+});
+
+describe("quickFindings", () => {
+  const base = parseBannerFeedback({ referencesFound: 5 });
+
+  it("finds nothing in a banner the AI approved", () => {
+    expect(quickFindings(base)).toEqual({});
+  });
+
+  it("fills the references note with the orphan citation and the count", () => {
+    const f = quickFindings({ ...base, referencesFound: 2, orphanCitations: ["Silva (2023)", "Santos (2021)"] });
+    expect(f.referencias?.count).toBe(3);
+    expect(f.referencias?.text).toContain("Revisem as referências");
+    expect(f.referencias?.text).toContain("aparecem só 2 referências");
+    expect(f.referencias?.text).toContain("Silva (2023), Santos (2021)");
+    expect(f.fonte).toBeUndefined();
+  });
+
+  it("names the missing sections and each divergence from the written project", () => {
+    const f = quickFindings({
+      ...base,
+      sectionsMissing: ["Conclusão", "Referências"],
+      coherence: { aligned: false, divergences: ["O objetivo geral do banner fala de lixo plástico; o projeto, de resíduos eletrônicos."] },
+    });
+    expect(f.secoes).toMatchObject({ count: 2 });
+    expect(f.secoes?.text).toContain("faltam as seções Conclusão, Referências");
+    expect(f.coerencia?.count).toBe(1);
+    expect(f.coerencia?.text).toContain("lixo plástico");
+  });
+
+  it("sorts annotations by the AI topic, or by their words in older diagnoses, and skips praise", () => {
+    const f = quickFindings({
+      ...base,
+      thirdPersonOk: false,
+      annotations: [
+        { severity: "atencao", section: "Metodologia", note: "Trecho em 1ª pessoa: “nós entrevistamos 50 alunos”." },
+        { severity: "atencao", section: "Resultados", note: "O gráfico 2 está sem legenda e sem a fonte dos dados." },
+        { severity: "atencao", section: "Introdução", note: "Parágrafo único com 180 palavras.", topic: "texto" },
+        { severity: "destaque", section: "Design", note: "Ótimo contraste entre texto e fundo." },
+      ],
+    });
+    expect(f.pessoa?.count).toBe(1);
+    expect(f.pessoa?.text).toContain("nós entrevistamos 50 alunos");
+    expect(f.grafico?.count).toBe(1);
+    expect(f.fonte).toBeUndefined();
+    expect(f.texto?.text).toContain("Introdução: Parágrafo único com 180 palavras");
+    expect(f.contraste).toBeUndefined();
+  });
+
+  it("still flags a yes/no check that has no annotation", () => {
+    const f = quickFindings({ ...base, templateOk: false });
+    expect(f.modelo?.count).toBe(1);
+    expect(f.modelo?.text).toContain("Restaurem o cabeçalho");
+  });
+
+  it("leaves unrelated annotations out of every quick note", () => {
+    expect(annotationTopic({ section: "Conclusão", note: "Respondam à pergunta norteadora." })).toBeNull();
+  });
+});
+
+describe("fixNote", () => {
+  it("joins the guidance and the rewrite examples into one feedback note", () => {
+    expect(
+      fixNote({
+        note: "Na Metodologia há dois trechos em 1ª pessoa.",
+        rewrites: [{ section: "Metodologia", before: "nós entrevistamos 50 alunos.", after: "foram entrevistados 50 alunos." }],
+      }),
+    ).toBe(
+      "Na Metodologia há dois trechos em 1ª pessoa. Em Metodologia, em vez de “nós entrevistamos 50 alunos”, escrevam “foram entrevistados 50 alunos”.",
+    );
   });
 });

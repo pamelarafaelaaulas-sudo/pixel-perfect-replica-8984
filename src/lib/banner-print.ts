@@ -98,7 +98,16 @@ export const QUICK_NOTES = [
     label: "Falta seção",
     text: "Incluam todas as seções obrigatórias: Introdução, Objetivos, Metodologia, Resultados e Discussão, Conclusão e Referências.",
   },
+  {
+    key: "coerencia",
+    label: "Diverge do projeto",
+    text: "Alinhem o banner com o projeto escrito entregue no FECITI Flow: objetivos, metodologia e dados precisam ser os mesmos nos dois.",
+  },
 ] as const;
+
+export type QuickKey = (typeof QUICK_NOTES)[number]["key"];
+export const QUICK_KEYS: readonly QuickKey[] = QUICK_NOTES.map((q) => q.key);
+export const isQuickKey = (v: unknown): v is QuickKey => QUICK_KEYS.some((k) => k === v);
 
 const sameNote = (s: string) => s.replace(/\s+/g, " ").trim().toLowerCase();
 
@@ -178,4 +187,115 @@ export function printStatus(b: {
   if (b.reviews.some((r) => !r.resubmitted_at)) return "ajustes";
   if (b.reviews.length > 0) return "reavaliar";
   return "analise";
+}
+
+/* ---------------- Quick notes fed by the AI diagnosis ---------------- */
+
+const plain = (s: string) =>
+  s
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+
+/**
+ * Words that tie an AI annotation to one quick note, most specific first:
+ * "fonte dos dados" under a chart is about the chart, not the font size.
+ */
+const TOPIC_WORDS: [QuickKey, RegExp][] = [
+  ["secoes", /secao (ausente|faltando|obrigatoria)|secoes (ausentes|faltando|obrigatorias)|falta a secao|sem a secao|nao (tem|ha|possui|apresenta) (a )?secao/],
+  ["modelo", /cabecalho|modelo oficial|\blogo\b|logotipo|codigo do projeto/],
+  ["pessoa", /1a pessoa|primeira pessoa|3a pessoa|terceira pessoa|impessoal/],
+  ["referencias", /referencia|\babnt\b|\bnbr\b|citac/],
+  ["coerencia", /diverg|incoeren|projeto escrito|nao (corresponde|condiz)/],
+  ["grafico", /grafico|\beixos?\b|legenda|tabela/],
+  ["imagem", /imagem|imagens|\bfotos?\b|resolucao|borrad|pixel|nitid/],
+  ["contraste", /contraste|cor de fundo|fundo (escuro|claro|colorido)/],
+  ["texto", /muro de texto|excesso de texto|muito texto|texto corrido|blocos? de texto|texto (longo|extenso|denso)|paragrafos? (longo|extenso)/],
+  ["fonte", /tipografia|serifa|\d\s?pt\b|\bfontes?\b|tamanho da letra/],
+];
+
+/** Which quick note an AI annotation belongs to: the topic the AI gave, or else the words of the note. */
+export function annotationTopic(a: { section: string; note: string; topic?: string }): QuickKey | null {
+  if (isQuickKey(a.topic)) return a.topic;
+  const text = plain(`${a.section} ${a.note}`);
+  return TOPIC_WORDS.find(([, re]) => re.test(text))?.[0] ?? null;
+}
+
+export type QuickFinding = {
+  /** How many concrete occurrences the AI found in this banner. */
+  count: number;
+  /** The quick note already filled with what was found, ready for the teacher's feedback. */
+  text: string;
+};
+
+const noEndDot = (s: string) => s.trim().replace(/[.;]+$/, "");
+
+/**
+ * What the AI diagnosis found for each quick note, in this group's banner.
+ * A key is absent when the diagnosis found nothing for it. Never a score.
+ */
+export function quickFindings(f: BannerFeedback): Partial<Record<QuickKey, QuickFinding>> {
+  const details = new Map<QuickKey, string[]>();
+  const counts = new Map<QuickKey, number>();
+  const add = (key: QuickKey, detail: string | null, n = 1) => {
+    counts.set(key, (counts.get(key) ?? 0) + n);
+    const d = detail ? noEndDot(detail) : "";
+    if (!d) return;
+    const list = details.get(key) ?? [];
+    if (!list.some((x) => sameNote(x) === sameNote(d))) list.push(d);
+    details.set(key, list);
+  };
+
+  if (f.sectionsMissing.length > 0)
+    add("secoes", `${f.sectionsMissing.length === 1 ? "falta a seção" : "faltam as seções"} ${f.sectionsMissing.join(", ")}`, f.sectionsMissing.length);
+  if (f.referencesFound < 3)
+    add("referencias", f.referencesFound === 0 ? "nenhuma referência aparece" : `${f.referencesFound === 1 ? "aparece só 1 referência" : `aparecem só ${f.referencesFound} referências`}`);
+  if (f.orphanCitations.length > 0)
+    add("referencias", `citação e lista de referências não batem em ${f.orphanCitations.map(noEndDot).join(", ")}`, f.orphanCitations.length);
+  for (const d of f.coherence.divergences) add("coerencia", d);
+
+  const fromNotes = new Set<QuickKey>();
+  for (const a of f.annotations) {
+    if (a.severity === "destaque") continue;
+    const key = annotationTopic(a);
+    if (!key) continue;
+    fromNotes.add(key);
+    add(key, annotationNote(a));
+  }
+  // The yes/no checks count once, and only when no annotation already describes the problem.
+  if (!f.templateOk && !fromNotes.has("modelo")) add("modelo", null);
+  if (!f.thirdPersonOk && !fromNotes.has("pessoa")) add("pessoa", null);
+  if (!f.coherence.aligned && !counts.has("coerencia")) add("coerencia", null);
+
+  const out: Partial<Record<QuickKey, QuickFinding>> = {};
+  for (const q of QUICK_NOTES) {
+    const count = counts.get(q.key);
+    if (!count) continue;
+    const list = details.get(q.key) ?? [];
+    out[q.key] = { count, text: list.length > 0 ? `${q.text} No banner de vocês: ${list.join("; ")}.` : q.text };
+  }
+  return out;
+}
+
+/* ---------------- AI suggestion for one quick note ---------------- */
+
+export type BannerFix = {
+  /** False when the AI looked for this problem in the banner and did not find it. */
+  found: boolean;
+  occurrences: { section: string; detail: string }[];
+  /** Guidance addressed to the group, citing where the problem is. */
+  note: string;
+  /** Short before → after examples, only for problems in the text. */
+  rewrites: { section: string; before: string; after: string }[];
+};
+
+/** One rewrite example as a sentence of the teacher's feedback. */
+export function rewriteNote(r: { section: string; before: string; after: string }): string {
+  const where = r.section.trim() ? `Em ${r.section.trim()}, em` : "Em";
+  return `${where} vez de “${noEndDot(r.before)}”, escrevam “${noEndDot(r.after)}”.`;
+}
+
+/** The whole suggestion (guidance + examples) as one feedback note. */
+export function fixNote(fix: Pick<BannerFix, "note" | "rewrites">): string {
+  return [fix.note.trim(), ...fix.rewrites.map(rewriteNote)].filter(Boolean).join(" ");
 }

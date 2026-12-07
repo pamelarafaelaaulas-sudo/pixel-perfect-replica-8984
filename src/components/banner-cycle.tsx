@@ -17,6 +17,7 @@ import {
   Sparkles,
   Trash2,
   Undo2,
+  Wand2,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -43,8 +44,20 @@ import { BannerViewer } from "@/components/banner-viewer";
 import { DiagnoseButton, DiagnosisRunning, DiagnosisView, useDiagnoseBanner } from "@/components/banner-diagnosis";
 import { syncBannerToDrive } from "@/lib/banner-drive.functions";
 import { fileFingerprint, parseBannerFeedback, responseProblem, type BannerAxisScore } from "@/lib/banner-review";
-import { compareBannerVersions } from "@/lib/banner-review.functions";
-import { QUICK_NOTES, appendNote, printFileName, reviewNotices, type NoticeMember } from "@/lib/banner-print";
+import { compareBannerVersions, suggestBannerFix } from "@/lib/banner-review.functions";
+import {
+  QUICK_NOTES,
+  appendNote,
+  fixNote,
+  printFileName,
+  quickFindings,
+  reviewNotices,
+  rewriteNote,
+  type BannerFix,
+  type NoticeMember,
+  type QuickFinding,
+  type QuickKey,
+} from "@/lib/banner-print";
 import { downloadBannerAs } from "@/lib/banner-files";
 import { waLink } from "@/lib/reminders";
 import { bannerComparisonsQuery, bannerDiagnosesQuery, bannerGuidanceQuery, bannerRoundsQuery, meQuery } from "@/lib/queries";
@@ -319,6 +332,158 @@ const defaultDue = () => {
   return format(d, "yyyy-MM-dd'T'HH:mm");
 };
 
+/**
+ * The teacher's quick notes. With an AI diagnosis of this file, a note the AI found in the banner
+ * carries the count and inserts the text already filled with what was found; the wand asks the AI
+ * to look for that one error in the banner and suggest the correction.
+ */
+function QuickNotes({
+  groupId,
+  findings,
+  onAdd,
+}: {
+  groupId: string;
+  findings: Partial<Record<QuickKey, QuickFinding>> | null;
+  onAdd: (text: string) => void;
+}) {
+  const suggestFn = useServerFn(suggestBannerFix);
+  const [asked, setAskedState] = useState<QuickKey | null>(null);
+  const askedRef = useRef<QuickKey | null>(null);
+  const setAsked = (key: QuickKey | null) => {
+    askedRef.current = key;
+    setAskedState(key);
+  };
+  const [fix, setFix] = useState<BannerFix | null>(null);
+  const suggest = useMutation({
+    mutationFn: (key: QuickKey) => suggestFn({ data: { groupId, key } }),
+    onMutate: (key) => {
+      setAsked(key);
+      setFix(null);
+    },
+    onSuccess: (result, key) => {
+      // An answer for a suggestion the teacher already closed is dropped.
+      if (askedRef.current === key) setFix(result);
+    },
+    onError: (e: Error, key) => {
+      if (askedRef.current === key) setAsked(null);
+      toast.error(e.message);
+    },
+  });
+  const askedNote = QUICK_NOTES.find((q) => q.key === asked);
+  const found = QUICK_NOTES.filter((q) => findings?.[q.key]).length;
+
+  return (
+    <div className="space-y-2">
+      <p className="text-xs text-muted-foreground">
+        Apontamentos rápidos: clique no nome para colocar no texto
+        {findings
+          ? found > 0
+            ? ". Os destacados são os que a IA encontrou neste banner e já entram com o detalhe."
+            : ". O diagnóstico da IA não encontrou nenhum deles neste banner."
+          : ". Faça o diagnóstico da IA para ver quais aparecem neste banner."}{" "}
+        A varinha pede à IA o que corrigir.
+      </p>
+      <div className="flex flex-wrap gap-1.5">
+        {QUICK_NOTES.map((q) => {
+          const f = findings?.[q.key];
+          return (
+            <div
+              key={q.key}
+              className={`inline-flex items-center overflow-hidden rounded-full border ${f ? "border-destructive/50 bg-destructive/10" : "border-border bg-background"}`}
+            >
+              <button
+                type="button"
+                className="flex h-7 items-center gap-1.5 pl-3 pr-2 text-xs font-medium text-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+                title={f?.text ?? q.text}
+                onClick={() => onAdd(f?.text ?? q.text)}
+              >
+                {q.label}
+                {f && (
+                  <span
+                    className="rounded-full bg-destructive px-1.5 text-[11px] font-semibold leading-4 text-destructive-foreground"
+                    aria-label={`${f.count} ${f.count === 1 ? "ocorrência encontrada" : "ocorrências encontradas"} pela IA`}
+                  >
+                    {f.count}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
+                className="flex h-7 items-center border-l border-border px-2 text-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
+                aria-label={`Pedir sugestão da IA: ${q.label}`}
+                title="Pedir à IA o que corrigir neste banner"
+                disabled={suggest.isPending}
+                onClick={() => suggest.mutate(q.key)}
+              >
+                {suggest.isPending && asked === q.key ? <Loader2 className="size-3.5 animate-spin" /> : <Wand2 className="size-3.5" />}
+              </button>
+            </div>
+          );
+        })}
+      </div>
+      {askedNote && (
+        <div className="space-y-3 rounded-md border border-primary/30 bg-background p-3 text-sm" aria-live="polite">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
+            <p className="min-w-0 font-medium text-foreground">
+              <Wand2 className="mr-1.5 inline size-4 text-primary" />
+              Sugestão da IA: {askedNote.label}
+            </p>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-6 px-2"
+              aria-label="Fechar sugestão"
+              onClick={() => {
+                setAsked(null);
+                setFix(null);
+              }}
+            >
+              <X />
+            </Button>
+          </div>
+          {!fix ? (
+            <p className="flex items-center gap-2 text-muted-foreground">
+              <Loader2 className="size-4 animate-spin" /> A IA está lendo o banner…
+            </p>
+          ) : !fix.found ? (
+            <p className="text-muted-foreground">
+              A IA procurou e não encontrou esse erro neste banner. Confira no arquivo antes de apontar.
+            </p>
+          ) : (
+            <>
+              {fix.occurrences.length > 0 && (
+                <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
+                  {fix.occurrences.map((o, i) => (
+                    <li key={i}>
+                      {o.section && <strong className="text-foreground">{o.section}: </strong>}
+                      {o.detail}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {fix.note && <p className="text-foreground">{fix.note}</p>}
+              {fix.rewrites.map((r, i) => (
+                <div key={i} className="space-y-1.5 rounded-md bg-muted p-2.5">
+                  <p className="text-xs font-medium text-muted-foreground">Exemplo de reescrita{r.section ? ` · ${r.section}` : ""}</p>
+                  <p className="text-muted-foreground line-through decoration-destructive/60">{r.before}</p>
+                  <p className="text-foreground">{r.after}</p>
+                  <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={() => onAdd(rewriteNote(r))}>
+                    Inserir só este exemplo
+                  </Button>
+                </div>
+              ))}
+              <Button type="button" size="sm" onClick={() => onAdd(fixNote(fix))}>
+                <Sparkles /> Inserir na devolutiva
+              </Button>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ReviewForm({
   groupId,
   project,
@@ -326,10 +491,13 @@ function ReviewForm({
   notes,
   onNotes: setNotes,
   onDone,
+  findings,
 }: {
   groupId: string;
   project: ProjectBanner;
   existing: Review | null;
+  /** What the AI diagnosis of the current file found per quick note; null without a diagnosis of this file. */
+  findings: Partial<Record<QuickKey, QuickFinding>> | null;
   /** The text lives in the panel, so quick notes and AI findings can be added from outside the form. */
   notes: string;
   onNotes: (next: string) => void;
@@ -387,24 +555,7 @@ function ReviewForm({
           onChange={(e) => setNotes(e.target.value)}
           placeholder="Ex.: Incluam a 3ª referência, aumentem a fonte dos Resultados e revisem o gráfico…"
         />
-        <div className="space-y-1.5">
-          <p className="text-xs text-muted-foreground">Apontamentos rápidos: clique para colocar no texto.</p>
-          <div className="flex flex-wrap gap-1.5">
-            {QUICK_NOTES.map((q) => (
-              <Button
-                key={q.key}
-                type="button"
-                variant="outline"
-                size="sm"
-                className="h-7 rounded-full px-3 text-xs"
-                title={q.text}
-                onClick={() => setNotes(appendNote(notes, q.text))}
-              >
-                {q.label}
-              </Button>
-            ))}
-          </div>
-        </div>
+        <QuickNotes groupId={groupId} findings={findings} onAdd={(text) => setNotes(appendNote(notes, text))} />
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2">
@@ -547,6 +698,7 @@ export function TeacherBannerPanel({
   const older = (diagnoses.data ?? []).slice(1);
   const stale = !!latest && latest.file_path !== project.banner_file_path;
   const version = reviews.filter((r) => r.resubmitted_at).length + 1;
+  const findings = latest && !stale ? quickFindings(parseBannerFeedback(latest.feedback)) : null;
 
   const validate = useMutation({
     mutationFn: async (score: number) => {
@@ -857,6 +1009,7 @@ export function TeacherBannerPanel({
             existing={null}
             notes={notes}
             onNotes={setNotes}
+            findings={findings}
             onDone={() => {
               setCreating(false);
               setNotes("");
@@ -891,6 +1044,7 @@ export function TeacherBannerPanel({
                     existing={r}
                     notes={notes}
                     onNotes={setNotes}
+                    findings={findings}
                     onDone={() => {
                       setEditing(false);
                       setNotes("");

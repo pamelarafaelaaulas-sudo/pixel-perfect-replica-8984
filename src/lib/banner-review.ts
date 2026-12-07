@@ -116,7 +116,8 @@ export type BannerFeedback = {
   thirdPersonOk: boolean;
   coherence: { aligned: boolean; divergences: string[] };
   orphanCitations: string[];
-  annotations: { severity: Severity; section: string; note: string }[];
+  /** `topic` (newer diagnoses) names the quick note the annotation belongs to; see `annotationTopic`. */
+  annotations: { severity: Severity; section: string; note: string; topic?: string }[];
   rewriteSuggestions: string[];
   visualIdeas: string[];
   canvaPrompts: string[];
@@ -177,7 +178,8 @@ export function parseBannerFeedback(raw: unknown): BannerFeedback {
     orphanCitations: strs(o["orphanCitations"]),
     annotations: (Array.isArray(o["annotations"]) ? o["annotations"] : []).map((a) => {
       const x = a as Record<string, unknown>;
-      return { severity: sev(x["severity"]), section: str(x["section"]), note: str(x["note"]) };
+      const topic = str(x["topic"]);
+      return { severity: sev(x["severity"]), section: str(x["section"]), note: str(x["note"]), ...(topic ? { topic } : {}) };
     }),
     rewriteSuggestions: strs(o["rewriteSuggestions"]),
     visualIdeas: strs(o["visualIdeas"]),

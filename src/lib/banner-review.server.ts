@@ -9,6 +9,7 @@ import {
   type BannerAxisScore,
   type BannerFeedback,
 } from "./banner-review";
+import { QUICK_KEYS, QUICK_NOTES, isQuickKey, type BannerFix, type QuickKey } from "./banner-print";
 
 const axis = z.object({ score: z.number(), comment: z.string() });
 
@@ -26,7 +27,12 @@ const schema = z.object({
   coherence_divergences: z.array(z.string()),
   orphan_citations: z.array(z.string()),
   annotations: z.array(
-    z.object({ severity: z.enum(["critico", "atencao", "destaque"]), section: z.string(), note: z.string() }),
+    z.object({
+      severity: z.enum(["critico", "atencao", "destaque"]),
+      section: z.string(),
+      note: z.string(),
+      topic: z.enum(["outro", ...QUICK_KEYS]),
+    }),
   ),
   rewrite_suggestions: z.array(z.string()),
   visual_ideas: z.array(z.string()),
@@ -61,7 +67,8 @@ VERIFICAÇÕES:
 ANOTAÇÕES (como a professora revisando à caneta): 4 a 10 itens em "annotations", cada um com:
 - severity "critico" (precisa corrigir antes da impressão: faltam as 3 referências, falta o código, modelo violado, seção ausente, dado incoerente), "atencao" (dicas de tipografia, contraste, excesso de texto, redação) ou "destaque" (o que ficou ótimo);
 - section: a seção do banner (ex.: "Cabeçalho", "Resultados e discussão");
-- note: a observação, curta e concreta.
+- note: a observação, curta e concreta, citando o trecho ou elemento exato do banner (ex.: o autor e o ano da citação, a frase em 1ª pessoa, o gráfico sem legenda);
+- topic: o assunto da observação, um destes: ${QUICK_NOTES.map((q) => `"${q.key}" (${q.label.toLowerCase()})`).join(", ")} ou "outro".
 
 MENTORIA:
 - summary: 2 a 3 frases encorajadoras com a visão geral.
@@ -152,7 +159,12 @@ export async function generateBannerDiagnosis(args: {
     coherence: { aligned: out.coherence_aligned, divergences: clean(out.coherence_divergences, 6) },
     orphanCitations: clean(out.orphan_citations, 8),
     annotations: out.annotations
-      .map((a) => ({ severity: a.severity, section: a.section.trim(), note: a.note.trim() }))
+      .map((a) => ({
+        severity: a.severity,
+        section: a.section.trim(),
+        note: a.note.trim(),
+        ...(isQuickKey(a.topic) ? { topic: a.topic } : {}),
+      }))
       .filter((a) => a.note)
       .slice(0, 12),
     rewriteSuggestions: clean(out.rewrite_suggestions, 3),
@@ -264,5 +276,86 @@ export async function generateBannerComparison(args: {
     pending: clean(out.pending, 10),
     response_matches: out.response_matches,
     response_note: out.response_note.trim(),
+  };
+}
+
+/* ---------------- Suggestion for one quick note, read from the banner itself ---------------- */
+
+const fixSchema = z.object({
+  found: z.boolean(),
+  occurrences: z.array(z.object({ section: z.string(), detail: z.string() })),
+  note: z.string(),
+  rewrites: z.array(z.object({ section: z.string(), before: z.string(), after: z.string() })),
+});
+
+const FIX_INSTRUCTIONS = `Você é a assistente de uma professora de educação científica que corrige banners para as feiras FETEC/MS e FECITMS. Escreva em português do Brasil.
+
+Você recebe o banner de um grupo, o projeto escrito que o grupo entregou e UM tipo de erro que a professora quer conferir. Procure SOMENTE esse tipo de erro no banner e responda:
+- found: true se o erro realmente aparece no banner; false se você procurou e não encontrou.
+- occurrences: até 5 ocorrências concretas, cada uma com "section" (a seção do banner) e "detail" (o que está errado, citando o trecho, o autor e ano, o gráfico ou o elemento exato). Lista vazia se found for false.
+- note: a orientação para colar na devolutiva, falando com o grupo ("vocês"), em 2 a 4 frases, dizendo exatamente onde está o problema e o que fazer para corrigir. Vazia se found for false.
+- rewrites: só quando o erro é de texto (texto longo, 1ª pessoa, referência fora da ABNT, trecho que diverge do projeto): até 2 exemplos curtos, com "section", "before" (trecho copiado do banner, até 40 palavras) e "after" (o mesmo trecho corrigido ou enxugado, em 3ª pessoa e linguagem científica). Para erros visuais (fonte, contraste, imagem, gráfico, modelo, seção ausente), lista vazia.
+Nunca invente trechos que não estão no banner. Não dê notas nem pontos. Mostre o caminho com exemplos, sem reescrever o banner inteiro pelos alunos.`;
+
+const short = (s: string, max: number) => s.replace(/\s+/g, " ").trim().slice(0, max);
+
+/** What to fix, and how, for one quick note in this group's banner. Not saved: the teacher edits it into her own feedback. */
+export async function generateBannerFix(args: {
+  file: Uint8Array;
+  mediaType: string;
+  fileName: string;
+  projectText: string;
+  key: QuickKey;
+}): Promise<BannerFix> {
+  const quick = QUICK_NOTES.find((q) => q.key === args.key)!;
+  let failure: unknown;
+  const result = streamText({
+    model: geminiModel(),
+    system: FIX_INSTRUCTIONS,
+    messages: [
+      {
+        role: "user",
+        content: [
+          {
+            type: "text",
+            text:
+              `ERRO A CONFERIR: ${quick.label}.\nOrientação padrão da professora para esse erro: ${quick.text}\n\n` +
+              `PROJETO ESCRITO DO GRUPO (entregue no FECITI Flow):\n${args.projectText}\n\nSegue o arquivo do banner.`,
+          },
+          { type: "file", data: args.file, mediaType: args.mediaType, filename: args.fileName },
+        ],
+      },
+    ],
+    output: Output.object({ schema: fixSchema }),
+    maxRetries: 1,
+    providerOptions: GEMINI_OPTIONS,
+    onError: ({ error }) => {
+      failure = error;
+    },
+  });
+  let out: z.infer<typeof fixSchema>;
+  try {
+    out = await result.output;
+  } catch (e) {
+    throw friendlyError(failure ?? e);
+  }
+  if (failure) throw friendlyError(failure);
+
+  const occurrences = out.occurrences
+    .map((o) => ({ section: short(o.section, 80), detail: short(o.detail, 400) }))
+    .filter((o) => o.detail)
+    .slice(0, 5);
+  const note = short(out.note, 900);
+  const found = out.found && (occurrences.length > 0 || !!note);
+  return {
+    found,
+    occurrences: found ? occurrences : [],
+    note: found ? note : "",
+    rewrites: found
+      ? out.rewrites
+          .map((r) => ({ section: short(r.section, 80), before: short(r.before, 400), after: short(r.after, 400) }))
+          .filter((r) => r.before && r.after)
+          .slice(0, 2)
+      : [],
   };
 }
