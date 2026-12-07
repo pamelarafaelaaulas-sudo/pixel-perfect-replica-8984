@@ -173,7 +173,7 @@ export function GroupBanners({
             <Printer className="size-4 shrink-0 text-success" /> {released.length} de {allRows.length} banners liberados para a gráfica
           </p>
           <p className="text-xs text-muted-foreground">
-            O pacote leva só os liberados, cada um com o nome NOME DO GRUPO_CÓDIGO. A liberação é feita na página do grupo, aba Banner.
+            O pacote leva só os liberados, cada um com o nome NOME DO GRUPO_CÓDIGO. A liberação é feita na aba Fila de correção.
           </p>
         </div>
         {ready ? (

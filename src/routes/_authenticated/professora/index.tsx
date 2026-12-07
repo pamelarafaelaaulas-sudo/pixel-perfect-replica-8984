@@ -116,7 +116,7 @@ function TeacherHome() {
             </Button>
             <Button variant="outline" asChild>
               <Link to="/professora/banner" search={{}}>
-                <Palette /> Modelo do banner
+                <Palette /> Corrigir banners
               </Link>
             </Button>
             {me && <EthicsFormTemplateDialog teacherId={me.id} classes={classes} />}

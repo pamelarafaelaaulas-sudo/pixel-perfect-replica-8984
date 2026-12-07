@@ -10,6 +10,9 @@ import {
   printStatus,
   reviewNotices,
   uniqueFileNames,
+  needsCorrection,
+  nextToCorrect,
+  sortQueue,
 } from "./banner-print";
 
 describe("printFileName", () => {
@@ -177,5 +180,46 @@ describe("fixNote", () => {
     ).toBe(
       "Na Metodologia há dois trechos em 1ª pessoa. Em Metodologia, em vez de “nós entrevistamos 50 alunos”, escrevam “foram entrevistados 50 alunos”.",
     );
+  });
+});
+
+describe("correction queue", () => {
+  const rows = [
+    { id: "livre", status: "liberado" as const, since: null },
+    { id: "v2", status: "reavaliar" as const, since: "2026-10-03T10:00:00Z" },
+    { id: "novo-recente", status: "analise" as const, since: "2026-10-05T10:00:00Z" },
+    { id: "sem", status: "sem_arquivo" as const, since: null },
+    { id: "ajuste", status: "ajustes" as const, since: null },
+    { id: "novo-antigo", status: "analise" as const, since: "2026-10-01T10:00:00Z" },
+    { id: "novo-sem-data", status: "analise" as const, since: null },
+  ];
+
+  it("puts what waits on the teacher first, oldest wait first", () => {
+    expect(sortQueue(rows).map((r) => r.id)).toEqual([
+      "novo-antigo",
+      "novo-recente",
+      "novo-sem-data",
+      "v2",
+      "ajuste",
+      "livre",
+      "sem",
+    ]);
+  });
+
+  it("only a first file or a new version waits on the teacher", () => {
+    expect(needsCorrection("analise")).toBe(true);
+    expect(needsCorrection("reavaliar")).toBe(true);
+    expect(needsCorrection("ajustes")).toBe(false);
+    expect(needsCorrection("liberado")).toBe(false);
+    expect(needsCorrection("sem_arquivo")).toBe(false);
+  });
+
+  it("finds the next banner to correct, going round and skipping the current one", () => {
+    const q = sortQueue(rows);
+    expect(nextToCorrect(q, "novo-antigo")?.id).toBe("novo-recente");
+    expect(nextToCorrect(q, "v2")?.id).toBe("novo-antigo");
+    expect(nextToCorrect(q, null)?.id).toBe("novo-antigo");
+    expect(nextToCorrect([{ id: "a", status: "analise" as const }], "a")).toBeNull();
+    expect(nextToCorrect([{ id: "a", status: "liberado" as const }], null)).toBeNull();
   });
 });

@@ -1,11 +1,14 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { ArrowDown, ArrowUp, Check, Copy, ExternalLink, Plus, RotateCcw, School, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader, EmptyState } from "@/components/page-header";
 import { BannerBriefView } from "@/components/banner-stage";
 import { GroupBanners } from "@/components/group-banners";
+import { BannerQueue, useBannerQueue } from "@/components/banner-queue";
+import { needsCorrection } from "@/lib/banner-print";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -24,16 +27,19 @@ export const Route = createFileRoute("/_authenticated/professora/banner")({
   staticData: { sitemap: false },
   head: () => ({
     meta: [
-      { title: "Modelo do banner — FECITI Flow" },
-      { name: "description", content: "Monte o modelo do banner da turma no Canva e deixe o link pronto para os grupos." },
-      { property: "og:title", content: "Modelo do banner — FECITI Flow" },
-      { property: "og:description", content: "Modelo do banner da turma, com link do Canva, tamanho e seções." },
+      { title: "Banners — FECITI Flow" },
+      { name: "description", content: "Corrija os banners dos grupos em sequência e monte o modelo da turma no Canva." },
+      { property: "og:title", content: "Banners — FECITI Flow" },
+      { property: "og:description", content: "Fila de correção dos banners e modelo da turma no Canva." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  validateSearch: (search: Record<string, unknown>): { turma?: string } =>
-    typeof search["turma"] === "string" ? { turma: search["turma"] } : {},
+  validateSearch: (search: Record<string, unknown>): { turma?: string; aba?: "modelo"; grupo?: string } => ({
+    ...(typeof search["turma"] === "string" ? { turma: search["turma"] } : {}),
+    ...(search["aba"] === "modelo" ? { aba: "modelo" as const } : {}),
+    ...(typeof search["grupo"] === "string" ? { grupo: search["grupo"] } : {}),
+  }),
   loader: ({ context }) => context.queryClient.ensureQueryData(teacherClassesQuery),
   component: BannerTemplatePage,
 });
@@ -41,17 +47,33 @@ export const Route = createFileRoute("/_authenticated/professora/banner")({
 type ClassRow = Database["public"]["Tables"]["classes"]["Row"];
 
 function BannerTemplatePage() {
-  const { turma } = Route.useSearch();
+  const { turma, aba, grupo } = Route.useSearch();
   const { data: classes } = useSuspenseQuery(teacherClassesQuery);
   const navigate = useNavigate({ from: Route.fullPath });
-  const cls = classes.find((c) => c.id === turma) ?? classes[0];
+  const queueTab = aba !== "modelo";
+  const picked = classes.find((c) => c.id === turma);
+  // The template belongs to one class; the queue may list every class together.
+  const cls = picked ?? classes[0];
+  const { rows, loading } = useBannerQueue(classes);
+  const waiting = (classId?: string) => rows.filter((r) => needsCorrection(r.status) && (!classId || r.classId === classId)).length;
+  const selectGroup = useCallback(
+    (groupId: string, replace?: boolean) => navigate({ to: ".", search: (prev) => ({ ...prev, grupo: groupId }), replace: !!replace }),
+    [navigate],
+  );
+  const pill = (active: boolean) =>
+    cn(
+      "inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-sm transition-colors",
+      active ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-foreground hover:bg-muted",
+    );
+  const count = (n: number) =>
+    n > 0 && <span className="rounded-full bg-destructive px-1.5 text-xs font-semibold text-destructive-foreground">{n}</span>;
 
   return (
     <>
       <PageHeader
         eyebrow="3º bimestre · Banner"
-        title="Modelo do banner"
-        description="Monte o modelo no Canva, cole o link aqui e escolha o tamanho e as seções. Tudo aparece pronto para os grupos na etapa do banner."
+        title="Banners"
+        description="Corrija todos os banners em sequência na fila de correção, ou monte o modelo no Canva e acompanhe a planilha dos grupos."
       />
       {!cls ? (
         <EmptyState
@@ -60,33 +82,65 @@ function BannerTemplatePage() {
           text="Crie uma turma no painel para montar o modelo do banner dela."
         />
       ) : (
-        <>
-          <div className="mb-6 flex flex-wrap gap-2" role="tablist" aria-label="Turmas">
+        <Tabs
+          value={queueTab ? "fila" : "modelo"}
+          onValueChange={(v) =>
+            navigate({
+              to: ".",
+              search: (prev) => ({ ...(prev.turma ? { turma: prev.turma } : {}), ...(v === "modelo" ? { aba: "modelo" as const } : {}) }),
+            })
+          }
+        >
+          <TabsList className="mb-5">
+            <TabsTrigger value="fila" className="gap-2">
+              Fila de correção {count(waiting())}
+            </TabsTrigger>
+            <TabsTrigger value="modelo">Modelo no Canva e planilha</TabsTrigger>
+          </TabsList>
+
+          <div className="mb-6 flex flex-wrap gap-2" role="group" aria-label="Turmas">
+            {queueTab && classes.length > 1 && (
+              <button
+                type="button"
+                aria-pressed={!picked}
+                onClick={() => navigate({ to: ".", search: {} })}
+                className={pill(!picked)}
+              >
+                Todas as turmas
+              </button>
+            )}
             {classes.map((c) => {
-              const ready = isCanvaUrl(c.banner_template_url);
+              const active = queueTab ? c.id === picked?.id : c.id === cls.id;
               return (
                 <button
                   key={c.id}
                   type="button"
-                  role="tab"
-                  aria-selected={c.id === cls.id}
-                  onClick={() => navigate({ search: { turma: c.id } })}
-                  className={cn(
-                    "inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-sm transition-colors",
-                    c.id === cls.id
-                      ? "border-primary bg-primary text-primary-foreground"
-                      : "border-border bg-card text-foreground hover:bg-muted",
-                  )}
+                  aria-pressed={active}
+                  onClick={() => navigate({ to: ".", search: { turma: c.id, ...(queueTab ? {} : { aba: "modelo" as const }) } })}
+                  className={pill(active)}
                 >
-                  {ready && <Check className="size-3.5" />}
+                  {!queueTab && isCanvaUrl(c.banner_template_url) && <Check className="size-3.5" />}
                   {c.name}
+                  {queueTab && count(waiting(c.id))}
                 </button>
               );
             })}
           </div>
-          <TemplateEditor key={`${cls.id}-${JSON.stringify([cls.banner_template_url, cls.banner_size, cls.banner_sections, cls.banner_instructions])}`} cls={cls} others={classes.filter((c) => c.id !== cls.id)} />
-          <GroupBanners classId={cls.id} templateUrl={cls.banner_template_url} codeLabel={cls.code_label} classLabel={cls.name} />
-        </>
+
+          <TabsContent value="fila">
+            <BannerQueue
+              rows={picked ? rows.filter((r) => r.classId === picked.id) : rows}
+              loading={loading}
+              selectedId={grupo}
+              onSelect={selectGroup}
+              showClass={!picked && classes.length > 1}
+            />
+          </TabsContent>
+          <TabsContent value="modelo">
+            <TemplateEditor key={`${cls.id}-${JSON.stringify([cls.banner_template_url, cls.banner_size, cls.banner_sections, cls.banner_instructions])}`} cls={cls} others={classes.filter((c) => c.id !== cls.id)} />
+            <GroupBanners classId={cls.id} templateUrl={cls.banner_template_url} codeLabel={cls.code_label} classLabel={cls.name} />
+          </TabsContent>
+        </Tabs>
       )}
     </>
   );

@@ -189,6 +189,35 @@ export function printStatus(b: {
   return "analise";
 }
 
+/* ---------------- Correction queue ---------------- */
+
+/** Queue order: what waits on the teacher first, then what waits on the group, then what is done. */
+export const QUEUE_ORDER: PrintStatus[] = ["analise", "reavaliar", "ajustes", "liberado", "sem_arquivo"];
+
+/** The banner is waiting on the teacher: a first file to correct or a new version to look at again. */
+export const needsCorrection = (s: PrintStatus) => s === "analise" || s === "reavaliar";
+
+/** Sorts by `QUEUE_ORDER`; inside one situation, whoever has waited longest comes first (no date goes last). */
+export function sortQueue<T extends { status: PrintStatus; since: string | null }>(rows: T[]): T[] {
+  return rows
+    .map((row, i) => ({ row, i }))
+    .sort((a, b) => {
+      const byStatus = QUEUE_ORDER.indexOf(a.row.status) - QUEUE_ORDER.indexOf(b.row.status);
+      if (byStatus !== 0) return byStatus;
+      if (a.row.since && b.row.since && a.row.since !== b.row.since) return a.row.since < b.row.since ? -1 : 1;
+      if (!!a.row.since !== !!b.row.since) return a.row.since ? -1 : 1;
+      return a.i - b.i;
+    })
+    .map((x) => x.row);
+}
+
+/** The next banner waiting on the teacher after the current one, going round the list; never the current one. */
+export function nextToCorrect<T extends { id: string; status: PrintStatus }>(rows: T[], currentId: string | null): T | null {
+  const at = rows.findIndex((r) => r.id === currentId);
+  const ordered = at < 0 ? rows : [...rows.slice(at + 1), ...rows.slice(0, at)];
+  return ordered.find((r) => needsCorrection(r.status)) ?? null;
+}
+
 /* ---------------- Quick notes fed by the AI diagnosis ---------------- */
 
 const plain = (s: string) =>

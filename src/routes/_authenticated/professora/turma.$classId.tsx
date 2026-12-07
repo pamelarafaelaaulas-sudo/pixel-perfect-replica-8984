@@ -290,7 +290,7 @@ function BannerTemplateCard({ classId, current }: { classId: string; current: st
       <div className="flex flex-wrap items-center gap-2">
         <Badge variant={ready ? "success" : "warning"}>{ready ? "Pronto para os grupos" : "Falta o link"}</Badge>
         <Button asChild variant="outline" size="sm">
-          <Link to="/professora/banner" search={{ turma: classId }}>
+          <Link to="/professora/banner" search={{ turma: classId, aba: "modelo" }}>
             {ready ? "Editar modelo" : "Montar modelo"} <ArrowRight />
           </Link>
         </Button>
