@@ -4,7 +4,6 @@ import {
   SEVERITY_LABEL,
   criticalReasons,
   mermaidFromSteps,
-  type BannerAxisScore,
   type BannerFeedback,
 } from "./banner-review";
 import { overlayMarks } from "./banner-overlay";
@@ -25,7 +24,7 @@ export type BannerReport = { title: string; subtitle: string; meta: string[]; se
 export type ReportRound = { round: number; notes: string; due: string; resubmittedAt: string | null; response: string | null };
 
 export type BannerReportInput = {
-  /** The group's copy never carries a grade or a score. */
+  /** No copy carries the AI's suggested grade or scores; only the teacher's copy shows the grade she launched. */
   audience: "teacher" | "student";
   groupName: string;
   code: string | null;
@@ -33,8 +32,6 @@ export type BannerReportInput = {
   diagnosedAt: string;
   fileName: string | null;
   feedback: BannerFeedback;
-  axes?: BannerAxisScore[];
-  total?: number;
   /** Grade the teacher launched for the banner (3º bimestre), before lateness discounts. */
   grade: number | null;
   releasedAt: string | null;
@@ -78,19 +75,6 @@ export function bannerReport(i: BannerReportInput): BannerReport {
     if (r.response?.trim()) validation.push({ kind: "text", text: `Resposta do grupo: ${r.response.trim()}` });
   }
   add("Validação da professora", validation);
-
-  if (teacher && i.total !== undefined) {
-    add("Pré-avaliação da IA (sugestão, só para a professora)", [
-      { kind: "text", text: `Nota sugerida: ${formatPoints(i.total)} de 10. Vale somente a nota que a professora valida ou digita.` },
-      {
-        kind: "list",
-        items: BANNER_AXES.map((a) => {
-          const s = i.axes?.find((x) => x.key === a.key);
-          return `${a.label}: ${s ? formatPoints(s.score) : "—"} de ${formatPoints(a.max)}`;
-        }),
-      },
-    ]);
-  }
 
   const overview: ReportBlock[] = [];
   if (f.summary) overview.push({ kind: "text", text: f.summary });

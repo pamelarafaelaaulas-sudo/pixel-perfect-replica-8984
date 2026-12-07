@@ -998,8 +998,6 @@ export function TeacherBannerPanel({
                   diagnosedAt: fmtDateTime(latest.created_at),
                   fileName: latest.file_name,
                   feedback: parseBannerFeedback(latest.feedback),
-                  axes: (Array.isArray(latest.axes) ? latest.axes : []) as unknown as BannerAxisScore[],
-                  total: Number(latest.total),
                   grade: grade ? Number(grade.score) : null,
                   releasedAt: approval ? fmtDateTime(approval.approved_at) : null,
                   rounds: reportRounds(reviews),

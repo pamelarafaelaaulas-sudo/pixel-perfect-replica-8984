@@ -30,13 +30,6 @@ const base: BannerReportInput = {
   diagnosedAt: "07/12/2026 15:00",
   fileName: "banner.pdf",
   feedback,
-  axes: [
-    { key: "results", label: "R", max: 3.5, score: 2.8, comment: "" },
-    { key: "abnt", label: "A", max: 2.5, score: 1.1, comment: "" },
-    { key: "methodology", label: "M", max: 2, score: 1.6, comment: "" },
-    { key: "design", label: "D", max: 2, score: 1.9, comment: "" },
-  ],
-  total: 7.4,
   grade: 8,
   releasedAt: null,
   rounds: [{ round: 1, notes: "- Incluam a 3ª referência\n- Reduzam o texto", due: "10/12/2026 23:59", resubmittedAt: null, response: null }],
@@ -46,11 +39,12 @@ const allText = (r: ReturnType<typeof bannerReport>) =>
   JSON.stringify(r);
 
 describe("banner feedback report", () => {
-  it("gives the teacher the launched grade and the AI suggestion", () => {
-    const text = allText(bannerReport(base));
-    expect(text).toContain("7,4");
+  it("gives the teacher only the grade she launched, never the AI's suggestion", () => {
+    const r = bannerReport(base);
+    const text = allText(r);
     expect(text).toContain("8,0");
-    expect(text).toContain("2,8");
+    expect(text).not.toMatch(/Nota sugerida|Pré-avaliação/);
+    expect(r.sections.some((s) => /IA/.test(s.title))).toBe(false);
   });
 
   it("never puts a grade or a score in the group's copy", () => {
@@ -70,7 +64,6 @@ describe("banner feedback report", () => {
     const r = bannerReport(base);
     expect(r.sections.map((s) => s.title)).toEqual([
       "Validação da professora",
-      "Pré-avaliação da IA (sugestão, só para a professora)",
       "Visão geral",
       "Check-up de coerência e ABNT",
       "Anotações no banner",
