@@ -369,9 +369,8 @@ const defaultDue = () => {
 };
 
 /**
- * The teacher's quick notes. With an AI diagnosis of this file, a note the AI found in the banner
- * carries the count and inserts the text already filled with what was found; the wand asks the AI
- * to look for that one error in the banner and suggest the correction.
+ * The teacher's quick notes. Clicking one asks the AI to locate that error in the current banner
+ * and propose the feedback text; a previous diagnosis only adds the occurrence badge.
  */
 function QuickNotes({
   groupId,
@@ -411,49 +410,38 @@ function QuickNotes({
   return (
     <div className="space-y-2">
       <p className="text-xs text-muted-foreground">
-        Apontamentos rápidos: clique no nome para colocar no texto
+        Apontamentos rápidos: clique em um erro para a IA localizar o problema no banner e sugerir o texto da devolutiva.
         {findings
           ? found > 0
-            ? ". Os destacados são os que a IA encontrou neste banner e já entram com o detalhe."
-            : ". O diagnóstico da IA não encontrou nenhum deles neste banner."
-          : ". Faça o diagnóstico da IA para ver quais aparecem neste banner."}{" "}
-        A varinha pede à IA o que corrigir.
+            ? " Os destacados já apareceram no diagnóstico deste arquivo."
+            : " O diagnóstico anterior não destacou nenhum deles; o clique faz uma conferência nova."
+          : " Você não precisa fazer o diagnóstico antes: o clique já analisa o arquivo."}
       </p>
       <div className="flex flex-wrap gap-1.5">
         {QUICK_NOTES.map((q) => {
           const f = findings?.[q.key];
+          const loading = suggest.isPending && asked === q.key;
           return (
-            <div
+            <button
               key={q.key}
-              className={`inline-flex items-center overflow-hidden rounded-full border ${f ? "border-destructive/50 bg-destructive/10" : "border-border bg-background"}`}
+              type="button"
+              className={`inline-flex h-7 items-center gap-1.5 rounded-full border px-3 text-xs font-medium text-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50 ${f ? "border-destructive/50 bg-destructive/10" : "border-border bg-background"}`}
+              aria-label={`Analisar com a IA: ${q.label}`}
+              title="Ver o que a IA encontrou e receber uma sugestão de devolutiva"
+              disabled={suggest.isPending}
+              onClick={() => suggest.mutate(q.key)}
             >
-              <button
-                type="button"
-                className="flex h-7 items-center gap-1.5 pl-3 pr-2 text-xs font-medium text-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
-                title={f?.text ?? q.text}
-                onClick={() => onAdd(f?.text ?? q.text)}
-              >
-                {q.label}
-                {f && (
-                  <span
-                    className="rounded-full bg-destructive px-1.5 text-[11px] font-semibold leading-4 text-destructive-foreground"
-                    aria-label={`${f.count} ${f.count === 1 ? "ocorrência encontrada" : "ocorrências encontradas"} pela IA`}
-                  >
-                    {f.count}
-                  </span>
-                )}
-              </button>
-              <button
-                type="button"
-                className="flex h-7 items-center border-l border-border px-2 text-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
-                aria-label={`Pedir sugestão da IA: ${q.label}`}
-                title="Pedir à IA o que corrigir neste banner"
-                disabled={suggest.isPending}
-                onClick={() => suggest.mutate(q.key)}
-              >
-                {suggest.isPending && asked === q.key ? <Loader2 className="size-3.5 animate-spin" /> : <Wand2 className="size-3.5" />}
-              </button>
-            </div>
+              {loading ? <Loader2 className="size-3.5 animate-spin text-primary" /> : <Wand2 className="size-3.5 text-primary" />}
+              {q.label}
+              {f && (
+                <span
+                  className="rounded-full bg-destructive px-1.5 text-[11px] font-semibold leading-4 text-destructive-foreground"
+                  aria-label={`${f.count} ${f.count === 1 ? "ocorrência encontrada" : "ocorrências encontradas"} pela IA`}
+                >
+                  {f.count}
+                </span>
+              )}
+            </button>
           );
         })}
       </div>
@@ -489,16 +477,24 @@ function QuickNotes({
           ) : (
             <>
               {fix.occurrences.length > 0 && (
-                <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
-                  {fix.occurrences.map((o, i) => (
-                    <li key={i}>
-                      {o.section && <strong className="text-foreground">{o.section}: </strong>}
-                      {o.detail}
-                    </li>
-                  ))}
-                </ul>
+                <div>
+                  <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">O que a IA encontrou neste banner</p>
+                  <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
+                    {fix.occurrences.map((o, i) => (
+                      <li key={i}>
+                        {o.section && <strong className="text-foreground">{o.section}: </strong>}
+                        {o.detail}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               )}
-              {fix.note && <p className="text-foreground">{fix.note}</p>}
+              {fix.note && (
+                <div className="rounded-md border border-border bg-muted/40 p-2.5">
+                  <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Texto sugerido para a devolutiva</p>
+                  <p className="text-foreground">{fix.note}</p>
+                </div>
+              )}
               {fix.rewrites.map((r, i) => (
                 <div key={i} className="space-y-1.5 rounded-md bg-muted p-2.5">
                   <p className="text-xs font-medium text-muted-foreground">Exemplo de reescrita{r.section ? ` · ${r.section}` : ""}</p>
@@ -509,8 +505,16 @@ function QuickNotes({
                   </Button>
                 </div>
               ))}
-              <Button type="button" size="sm" onClick={() => onAdd(fixNote(fix))}>
-                <Sparkles /> Inserir na devolutiva
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => {
+                  onAdd(fixNote(fix));
+                  setAsked(null);
+                  setFix(null);
+                }}
+              >
+                <Sparkles /> Inserir texto na devolutiva
               </Button>
             </>
           )}
