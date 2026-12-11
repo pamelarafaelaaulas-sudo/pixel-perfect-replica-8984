@@ -57,6 +57,9 @@ const INK: Record<Severity, { stroke: string; wash: string; paper: string }> = {
   destaque: { stroke: "#1f9d55", wash: "rgba(74,222,128,0.30)", paper: "#d6f5d2" },
 };
 
+const TEACHER_INK = { stroke: "#6d28d9", wash: "rgba(255,221,51,0.55)", paper: "#fff3a6" };
+const inkOf = (m: OverlayMark) => (m.author ? TEACHER_INK : INK[m.severity]);
+
 function wrap(ctx: CanvasRenderingContext2D, text: string, max: number): string[] {
   const lines: string[] = [];
   let line = "";
@@ -85,7 +88,7 @@ export async function drawBannerOverlay(img: HTMLImageElement, marks: OverlayMar
   const textW = NOTE_W - NOTE_PAD * 2;
   const notes = marks.map((m) => {
     ctx.font = `700 ${HEAD_SIZE}px ${HAND}`;
-    const head = wrap(ctx, `${m.n}. ${SEVERITY_LABEL[m.severity]}${m.section ? ` · ${m.section}` : ""}`, textW);
+    const head = wrap(ctx, `${m.n}. ${m.author ? "Professora" : SEVERITY_LABEL[m.severity]}${m.section ? ` · ${m.section}` : ""}`, textW);
     ctx.font = `500 ${TEXT_SIZE}px ${HAND}`;
     const body = wrap(ctx, m.note, textW);
     return { mark: m, head, body, height: NOTE_PAD * 2 + (head.length + body.length) * LINE };
@@ -113,7 +116,7 @@ export async function drawBannerOverlay(img: HTMLImageElement, marks: OverlayMar
   for (const m of marks) {
     if (!m.box) continue;
     const r = rectOf(m);
-    const ink = INK[m.severity];
+    const ink = inkOf(m);
     ctx.fillStyle = ink.wash;
     ctx.fillRect(r.x, r.y, r.w, r.h);
     ctx.strokeStyle = ink.stroke;
@@ -134,7 +137,7 @@ export async function drawBannerOverlay(img: HTMLImageElement, marks: OverlayMar
   notes.forEach((n, i) => {
     if (!n.mark.box) return;
     const r = rectOf(n.mark);
-    const ink = INK[n.mark.severity];
+    const ink = inkOf(n.mark);
     const from = { x: NOTE_X, y: placed.tops[i]! + n.height / 2 };
     const to = { x: Math.min(PAGE_W - 6, r.x + r.w + 8), y: r.y + r.h / 2 };
     const bend = { x: (from.x + to.x) / 2, y: to.y + (from.y - to.y) * 0.15 - 18 };
@@ -163,7 +166,7 @@ export async function drawBannerOverlay(img: HTMLImageElement, marks: OverlayMar
     const cy = Math.max(24, r.y);
     ctx.beginPath();
     ctx.arc(cx, cy, 22, 0, Math.PI * 2);
-    ctx.fillStyle = INK[m.severity].stroke;
+    ctx.fillStyle = inkOf(m).stroke;
     ctx.fill();
     ctx.strokeStyle = "#ffffff";
     ctx.lineWidth = 3;
@@ -180,7 +183,7 @@ export async function drawBannerOverlay(img: HTMLImageElement, marks: OverlayMar
   // Sticky notes.
   notes.forEach((n, i) => {
     const top = placed.tops[i]!;
-    const ink = INK[n.mark.severity];
+    const ink = inkOf(n.mark);
     ctx.save();
     ctx.translate(NOTE_X + NOTE_W / 2, top + n.height / 2);
     ctx.rotate(((n.mark.n % 3) - 1) * 0.011);

@@ -44,6 +44,10 @@ export type OverlayMark = {
   section: string;
   note: string;
   box: Box | null;
+  /** Set on a post-it the teacher stuck by hand; absent on the AI's annotations. */
+  author?: "professora";
+  /** Row of the teacher's post-it. */
+  id?: string;
 };
 
 const GRAVITY: Severity[] = ["critico", "atencao", "destaque"];
@@ -95,4 +99,41 @@ export function placeNotes(items: { anchor: number | null; height: number }[], a
   const last = items.length - 1;
   const end = last >= 0 ? tops[last]! + items[last]!.height + gap : 0;
   return { tops, height: Math.max(areaHeight, end) };
+}
+
+/* ---------------- post-its the teacher sticks by hand ---------------- */
+
+export type PostIt = { id: string; x: number; y: number; note: string };
+export const POST_IT_MAX = 400;
+const PIN_W = 0.03;
+const PIN_H = 0.02;
+
+/** Where a click fell on the page, as fractions of its width and height. */
+export function clickPoint(clientX: number, clientY: number, rect: { left: number; top: number; width: number; height: number }): { x: number; y: number } | null {
+  if (!(rect.width > 0) || !(rect.height > 0)) return null;
+  const r4 = (n: number) => Math.round(clamp01(n) * 10000) / 10000;
+  return { x: r4((clientX - rect.left) / rect.width), y: r4((clientY - rect.top) / rect.height) };
+}
+
+/** The teacher's post-its as marks, numbered after the `taken` AI annotations, top of the banner first. */
+export function postItMarks(postIts: PostIt[], taken: number): OverlayMark[] {
+  return [...postIts]
+    .filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y) && p.note.trim() !== "")
+    .sort((a, b) => a.y - b.y || a.x - b.x || a.id.localeCompare(b.id))
+    .map((p, i) => ({
+      n: taken + i + 1,
+      index: -1 - i,
+      severity: "atencao" as const,
+      section: "",
+      note: p.note.trim(),
+      box: tidy(p.x - PIN_W / 2, p.y - PIN_H / 2, p.x + PIN_W / 2, p.y + PIN_H / 2),
+      author: "professora" as const,
+      id: p.id,
+    }));
+}
+
+/** Every mark of one banner file: the AI's annotations first, then the teacher's post-its. One numbering for cards, overlay and PDF. */
+export function allMarks(annotations: Parameters<typeof overlayMarks>[0], postIts: PostIt[]): OverlayMark[] {
+  const ai = overlayMarks(annotations);
+  return [...ai, ...postItMarks(postIts, ai.length)];
 }

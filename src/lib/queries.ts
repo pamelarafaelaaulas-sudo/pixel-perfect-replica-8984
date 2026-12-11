@@ -87,7 +87,7 @@ export const groupDetailQuery = (groupId: string) =>
           `*,
           classes!groups_class_id_fkey(id, name, class_code, code_label, late_penalty_per_day, banner_template_url, banner_size, banner_sections, banner_instructions, ethics_form_template_url, diary_video_url, references_video_url, highlighted_article_url, diary_review_start, diary_review_end, schedules(*)),
           group_members(id, student_id, whatsapp, profiles(name, email)),
-          projects(*, phase_submissions(*), project_contributions(*), banner_reviews(*), written_reviews(*), banner_print_approvals(approved_at, file_path)),
+          projects(*, phase_submissions(*), project_contributions(*), banner_reviews(*), written_reviews(*), banner_print_approvals(approved_at, file_path), banner_post_its(*)),
           grades(*)`,
         )
         .eq("id", groupId)
@@ -495,7 +495,7 @@ export const classBannersQuery = (classId: string) =>
       const { data, error } = await supabase
         .from("groups")
         .select(
-          `id, group_name, classes!groups_class_id_fkey(late_penalty_per_day),
+          `id, group_name, classes!groups_class_id_fkey(late_penalty_per_day, schedules(phase_number, due_date)), grades(trimester, score),
           projects(
             id, area_code, code_number, banner_canva_url, banner_file_path, banner_file_name,
             phase_submissions(phase_number, submitted_at),

@@ -10,7 +10,8 @@ import { PRINT_STATUS_LABEL, bannerSituation, needsCorrection, nextToCorrect, so
 import { criticalReasons, parseBannerFeedback } from "@/lib/banner-review";
 import { BANNER_PHASE } from "@/lib/phases";
 import { projectCode } from "@/lib/project-code";
-import { fmtAgo } from "@/lib/format";
+import { fmtAgo, fmtDate } from "@/lib/format";
+import { formatPoints } from "@/lib/penalty";
 import { cn } from "@/lib/utils";
 
 const STATUS_BADGE: Record<PrintStatus, "muted" | "warning" | "secondary" | "highlight" | "success"> = {
@@ -34,6 +35,12 @@ export type QueueRow = {
   /** "V2 até …" while the group owes a version, "V2 entregue" when it arrived. */
   detail: string | null;
   overdue: boolean;
+  /** Banner grade the teacher launched (3º bimestre), before discounts. */
+  grade: number | null;
+  /** Class deadline of the banner stage. */
+  stageDue: string | null;
+  /** When the group delivered the banner stage. */
+  delivered: string | null;
 };
 
 type QueueClass = { id: string; name: string; code_label: string | null };
@@ -59,6 +66,12 @@ export function useBannerQueue(classes: QueueClass[]): { rows: QueueRow[]; loadi
         status,
         detail: situation.detail,
         overdue: situation.overdue,
+        grade: (() => {
+          const score = (g.grades ?? []).find((x) => x.trimester === 3)?.score;
+          return score === undefined || score === null ? null : Number(score);
+        })(),
+        stageDue: (g.classes?.schedules ?? []).find((s) => s.phase_number === BANNER_PHASE)?.due_date ?? null,
+        delivered,
         since: status === "reavaliar" ? resent : status === "analise" ? delivered : null,
         critical: !!diag && diag.file_path === p?.banner_file_path && criticalReasons(parseBannerFeedback(diag.feedback)).length > 0,
       };
@@ -235,5 +248,121 @@ function QueueItem({ groupId }: { groupId: string }) {
       code={projectCode(project.area_code, group.classes.code_label, project.code_number)}
       members={(group.group_members ?? []).map((m) => ({ name: m.profiles?.name, whatsapp: m.whatsapp }))}
     />
+  );
+}
+
+/** What the "Prazo" column says for one banner, and whether it is late. */
+function boardDeadline(r: QueueRow): { text: string; late: boolean } {
+  if (r.status === "ajustes") return { text: r.detail ?? "Aguardando nova versão", late: r.overdue };
+  if (r.status === "reavaliar") return { text: `${r.detail ?? "Nova versão entregue"}${r.since ? ` · ${fmtAgo(r.since)}` : ""}`, late: false };
+  if (r.status === "analise") return { text: r.delivered ? `Entregue em ${fmtDate(r.delivered)}` : "Arquivo enviado, etapa não entregue", late: false };
+  if (r.status === "liberado") return { text: "Concluído", late: false };
+  if (!r.stageDue) return { text: "Sem prazo definido", late: false };
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Cuiaba" });
+  const late = r.stageDue.slice(0, 10) < today;
+  return { text: late ? `Atrasado · o prazo era ${fmtDate(r.stageDue)}` : `Banner até ${fmtDate(r.stageDue)}`, late };
+}
+
+/** Teacher: every banner in one table with situation, grade and deadline, to see what is still to correct. */
+export function BannerBoard({
+  rows,
+  loading,
+  showClass,
+  onOpen,
+}: {
+  rows: QueueRow[];
+  loading: boolean;
+  showClass: boolean;
+  /** Opens the group in the correction queue. */
+  onOpen: (groupId: string) => void;
+}) {
+  if (loading) {
+    return (
+      <p className="flex items-center gap-2 text-sm text-muted-foreground">
+        <Loader2 className="size-4 animate-spin" /> Carregando os banners…
+      </p>
+    );
+  }
+  if (rows.length === 0) return <div className="card-paper p-6 text-sm text-muted-foreground">Nenhum grupo nesta turma ainda.</div>;
+  const count = (s: PrintStatus[]) => rows.filter((r) => s.includes(r.status)).length;
+  const withFile = rows.filter((r) => r.status !== "sem_arquivo");
+  const tiles: { label: string; value: number; strong?: boolean }[] = [
+    { label: "Esperando sua correção", value: count(["analise", "reavaliar"]), strong: true },
+    { label: "Aguardando o grupo", value: count(["ajustes"]) },
+    { label: "Liberados para a gráfica", value: count(["liberado"]) },
+    { label: "Sem arquivo", value: count(["sem_arquivo"]) },
+    { label: "Sem nota lançada", value: withFile.filter((r) => r.grade === null).length },
+  ];
+  return (
+    <div className="space-y-5">
+      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        {tiles.map((t) => (
+          <div key={t.label} className={cn("rounded-lg border p-3", t.strong && t.value > 0 ? "border-primary bg-primary/10" : "border-border bg-card")}>
+            <dd className="text-2xl font-semibold text-foreground">{t.value}</dd>
+            <dt className="text-xs text-muted-foreground">{t.label}</dt>
+          </div>
+        ))}
+      </dl>
+      <div className="card-paper overflow-x-auto">
+        <table className="w-full min-w-[640px] text-sm">
+          <thead>
+            <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
+              <th className="px-4 py-3 font-medium">Grupo</th>
+              <th className="px-4 py-3 font-medium">Situação</th>
+              <th className="px-4 py-3 font-medium">Nota</th>
+              <th className="px-4 py-3 font-medium">Prazo</th>
+              <th className="px-4 py-3 font-medium">
+                <span className="sr-only">Abrir</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => {
+              const due = boardDeadline(r);
+              return (
+                <tr key={r.id} className="border-b border-border last:border-0">
+                  <td className="px-4 py-3">
+                    <span className="flex items-center gap-1.5 font-medium text-foreground">
+                      {r.critical && <AlertTriangle className="size-3.5 shrink-0 text-destructive" aria-label="Atenção crítica" />}
+                      {r.name}
+                    </span>
+                    <span className="block text-xs text-muted-foreground">
+                      {[r.code, showClass ? r.className : null].filter(Boolean).join(" · ") || "Sem código"}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3">
+                    <Badge variant={STATUS_BADGE[r.status]}>{PRINT_STATUS_LABEL[r.status]}</Badge>
+                  </td>
+                  <td className="px-4 py-3">
+                    {r.grade !== null ? (
+                      <strong className="text-foreground">{formatPoints(r.grade)}</strong>
+                    ) : (
+                      <span className="text-muted-foreground">{r.status === "sem_arquivo" ? "—" : "Pendente"}</span>
+                    )}
+                  </td>
+                  <td className={cn("px-4 py-3", due.late ? "font-medium text-destructive" : "text-muted-foreground")}>{due.text}</td>
+                  <td className="px-4 py-3 text-right">
+                    {r.status === "sem_arquivo" ? (
+                      <Button asChild variant="ghost" size="sm">
+                        <Link to="/professora/grupo/$groupId" params={{ groupId: r.id }}>
+                          Ver grupo
+                        </Link>
+                      </Button>
+                    ) : (
+                      <Button variant={needsCorrection(r.status) ? "default" : "outline"} size="sm" onClick={() => onOpen(r.id)}>
+                        {needsCorrection(r.status) ? "Corrigir" : "Abrir"} <ArrowRight />
+                      </Button>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        A nota é a que você lançou para o banner (3º bimestre), antes dos descontos por atraso. “Pendente” = banner enviado sem nota lançada.
+      </p>
+    </div>
   );
 }

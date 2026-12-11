@@ -526,6 +526,13 @@
       "when": 1796670760236,
       "tag": "0074_reward_images_read_bound_to_caller",
       "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1797001883311,
+      "tag": "0075_banner_post_its",
+      "breakpoints": true
     }
   ]
 }

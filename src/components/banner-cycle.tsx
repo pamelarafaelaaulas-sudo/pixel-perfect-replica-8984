@@ -15,6 +15,7 @@ import {
   RefreshCw,
   Send,
   Sparkles,
+  StickyNote,
   Trash2,
   Undo2,
   Wand2,
@@ -42,7 +43,7 @@ import {
 import { BUCKET, BannerFileLink, bannerFileProblem, safeFileName } from "@/components/banner-stage";
 import { BannerViewer } from "@/components/banner-viewer";
 import { BannerReportButton } from "@/components/banner-report";
-import { overlayMarks } from "@/lib/banner-overlay";
+import { allMarks, type PostIt } from "@/lib/banner-overlay";
 import type { ReportRound } from "@/lib/banner-report";
 import { DiagnoseButton, DiagnosisRunning, DiagnosisView, useDiagnoseBanner } from "@/components/banner-diagnosis";
 import { syncBannerToDrive } from "@/lib/banner-drive.functions";
@@ -87,7 +88,13 @@ type ProjectBanner = {
   banner_file_hash: string | null;
   banner_reviews?: Review[] | null;
   banner_print_approvals?: { approved_at: string; file_path: string } | null;
+  banner_post_its?: PostItRow[] | null;
 };
+type PostItRow = Database["public"]["Tables"]["banner_post_its"]["Row"];
+
+/** The teacher's post-its that belong to one banner file (a new version starts clean). */
+const postItsOf = (project: ProjectBanner, path: string | null | undefined): PostIt[] =>
+  (project.banner_post_its ?? []).filter((p) => !!path && p.file_path === path).map((p) => ({ id: p.id, x: p.x, y: p.y, note: p.note }));
 
 const byRoundDesc = (a: Review, b: Review) => b.round - a.round;
 
@@ -285,6 +292,13 @@ export function StudentBannerCorrector({
   }, [rounds.data, known, qc, groupId]);
   const latest = guidance.data?.[0];
   const stale = !!latest && latest.file_path !== project.banner_file_path;
+  const [onBanner, setOnBanner] = useState(false);
+  const postIts = useMemo(() => postItsOf(project, project.banner_file_path), [project]);
+  // Same numbers as in the diagnosis below and in the PDF.
+  const stuck = useMemo(
+    () => allMarks(latest && !stale ? parseBannerFeedback(latest.feedback).annotations : [], postIts),
+    [latest, stale, postIts],
+  );
 
   return (
     <div className="mt-8 space-y-6 border-t border-border pt-6">
@@ -296,6 +310,33 @@ export function StudentBannerCorrector({
             aprovou esta versão para impressão; o arquivo não muda mais.
           </span>
         </p>
+      )}
+      {postIts.length > 0 && project.banner_file_path && (
+        <section className="space-y-3">
+          <h3 className="flex items-center gap-2 text-lg font-semibold">
+            <StickyNote className="size-5 text-primary" /> Post-its da professora no banner
+          </h3>
+          <ul className="space-y-2">
+            {stuck
+              .filter((m) => m.author)
+              .map((m) => (
+                <li key={m.id} className="rounded-lg border border-highlight bg-highlight/20 p-3 text-sm text-foreground">
+                  <strong>{m.n}.</strong> {m.note}
+                </li>
+              ))}
+          </ul>
+          <Button type="button" variant={onBanner ? "secondary" : "outline"} size="sm" aria-expanded={onBanner} onClick={() => setOnBanner(!onBanner)}>
+            <StickyNote /> {onBanner ? "Fechar o banner" : "Ver os post-its sobre o banner"}
+          </Button>
+          {onBanner && (
+            <BannerViewer
+              path={project.banner_file_path}
+              fileName={project.banner_file_name}
+              marks={stuck}
+              className="h-[75vh] overflow-hidden rounded-lg border border-border"
+            />
+          )}
+        </section>
       )}
       {reviews.length > 0 && (
         <section className="space-y-3">
@@ -335,6 +376,7 @@ export function StudentBannerCorrector({
                   grade: null,
                   releasedAt: project.banner_print_approvals ? fmtDateTime(project.banner_print_approvals.approved_at) : null,
                   rounds: reportRounds(reviews),
+                  postIts: postItsOf(project, latest.file_path),
                 }}
               />
             )}
@@ -358,6 +400,7 @@ export function StudentBannerCorrector({
             version={latest.version}
             fileName={latest.file_name}
             bannerPath={latest.file_path}
+            postIts={postItsOf(project, latest.file_path)}
           />
         ) : (
           <p className="text-sm italic text-muted-foreground">
@@ -750,7 +793,39 @@ export function TeacherBannerPanel({
   const version = reviews.filter((r) => r.resubmitted_at).length + 1;
   const findings = latest && !stale ? quickFindings(parseBannerFeedback(latest.feedback)) : null;
   // Marks belong to the file the AI read; on a newer file they would point to the wrong places.
-  const marks = useMemo(() => (latest && !stale ? overlayMarks(parseBannerFeedback(latest.feedback).annotations) : undefined), [latest, stale]);
+  const postIts = useMemo(() => postItsOf(project, project.banner_file_path), [project]);
+  const marks = useMemo(() => {
+    const all = allMarks(latest && !stale ? parseBannerFeedback(latest.feedback).annotations : [], postIts);
+    return all.length > 0 ? all : undefined;
+  }, [latest, stale, postIts]);
+
+  const addPostIt = useMutation({
+    mutationFn: async (p: { x: number; y: number; note: string }) => {
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user || !project.banner_file_path) throw new Error("O grupo ainda não enviou o arquivo do banner.");
+      // The server fills group, author and file itself; these values only satisfy the required columns.
+      const { error } = await supabase.from("banner_post_its").insert({
+        project_id: project.id,
+        group_id: groupId,
+        created_by: auth.user.id,
+        file_path: project.banner_file_path,
+        ...p,
+      });
+      if (error) throw error;
+      await qc.invalidateQueries({ queryKey: ["group", groupId] });
+    },
+    onSuccess: () => toast.success("Post-it colado no banner"),
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const removePostIt = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from("banner_post_its").delete().eq("id", id);
+      if (error) throw error;
+      await qc.invalidateQueries({ queryKey: ["group", groupId] });
+    },
+    onSuccess: () => toast.success("Post-it removido"),
+    onError: (e: Error) => toast.error(e.message),
+  });
 
   const validate = useMutation({
     mutationFn: async (score: number) => {
@@ -877,6 +952,7 @@ export function TeacherBannerPanel({
             path={project.banner_file_path}
             fileName={project.banner_file_name}
             marks={marks}
+            onAddPostIt={(p) => addPostIt.mutateAsync(p)}
             className="min-h-0 border-b border-border lg:border-b-0 lg:border-r"
           />
         )}
@@ -955,6 +1031,56 @@ export function TeacherBannerPanel({
         )}
       </section>
 
+      {project.banner_file_path && (
+        <section className="space-y-3">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h3 className="flex items-center gap-2 text-lg font-semibold">
+                <StickyNote className="size-5 text-primary" /> Seus post-its no banner
+              </h3>
+              <p className="text-sm text-muted-foreground">
+                Abra o banner, toque em <strong>Post-it</strong> e clique no ponto que quer comentar. O grupo vê o post-it sobre o banner e
+                no PDF da devolutiva.
+              </p>
+            </div>
+            {!split && (
+              <Button variant="outline" size="sm" onClick={() => setSplit(true)}>
+                <StickyNote /> Colar post-it no banner
+              </Button>
+            )}
+          </div>
+          {postIts.length === 0 ? (
+            <p className="text-sm italic text-muted-foreground">Nenhum post-it nesta versão do banner.</p>
+          ) : (
+            <ul className="space-y-2">
+              {(marks ?? [])
+                .filter((m) => m.author && m.id)
+                .map((m) => (
+                  <li key={m.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 rounded-lg border border-highlight bg-highlight/20 p-3 text-sm">
+                    <p className="min-w-0 break-words text-foreground">
+                      <strong>{m.n}.</strong> {m.note}
+                    </p>
+                    <div className="flex shrink-0 gap-1">
+                      <Button variant="outline" size="sm" onClick={() => addNote(m.note)}>
+                        Usar na devolutiva
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Remover o post-it ${m.n}`}
+                        disabled={removePostIt.isPending}
+                        onClick={() => removePostIt.mutate(m.id!)}
+                      >
+                        <Trash2 />
+                      </Button>
+                    </div>
+                  </li>
+                ))}
+            </ul>
+          )}
+        </section>
+      )}
+
       <section className="space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -986,6 +1112,7 @@ export function TeacherBannerPanel({
               total={Number(latest.total)}
               onUse={addNote}
               bannerPath={latest.file_path}
+              postIts={postItsOf(project, latest.file_path)}
             />
             <div className="flex flex-wrap items-center gap-3 rounded-lg bg-muted p-3 text-sm">
               <BannerReportButton
@@ -1001,6 +1128,7 @@ export function TeacherBannerPanel({
                   grade: grade ? Number(grade.score) : null,
                   releasedAt: approval ? fmtDateTime(approval.approved_at) : null,
                   rounds: reportRounds(reviews),
+                  postIts: postItsOf(project, latest.file_path),
                 }}
               />
               <span>

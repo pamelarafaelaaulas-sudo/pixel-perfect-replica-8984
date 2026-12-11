@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { PageHeader, EmptyState } from "@/components/page-header";
 import { BannerBriefView } from "@/components/banner-stage";
 import { GroupBanners } from "@/components/group-banners";
-import { BannerQueue, useBannerQueue } from "@/components/banner-queue";
+import { BannerBoard, BannerQueue, useBannerQueue } from "@/components/banner-queue";
 import { needsCorrection } from "@/lib/banner-print";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -35,9 +35,9 @@ export const Route = createFileRoute("/_authenticated/professora/banner")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  validateSearch: (search: Record<string, unknown>): { turma?: string; aba?: "modelo"; grupo?: string } => ({
+  validateSearch: (search: Record<string, unknown>): { turma?: string; aba?: "modelo" | "painel"; grupo?: string } => ({
     ...(typeof search["turma"] === "string" ? { turma: search["turma"] } : {}),
-    ...(search["aba"] === "modelo" ? { aba: "modelo" as const } : {}),
+    ...(search["aba"] === "modelo" ? { aba: "modelo" as const } : search["aba"] === "painel" ? { aba: "painel" as const } : {}),
     ...(typeof search["grupo"] === "string" ? { grupo: search["grupo"] } : {}),
   }),
   loader: ({ context }) => context.queryClient.ensureQueryData(teacherClassesQuery),
@@ -73,7 +73,7 @@ function BannerTemplatePage() {
       <PageHeader
         eyebrow="3º bimestre · Banner"
         title="Banners"
-        description="Corrija todos os banners em sequência na fila de correção, ou monte o modelo no Canva e acompanhe a planilha dos grupos."
+        description="Corrija os banners em sequência na fila, acompanhe situação, nota e prazo no painel, ou monte o modelo no Canva."
       />
       {!cls ? (
         <EmptyState
@@ -83,11 +83,11 @@ function BannerTemplatePage() {
         />
       ) : (
         <Tabs
-          value={queueTab ? "fila" : "modelo"}
+          value={aba ?? "fila"}
           onValueChange={(v) =>
             navigate({
               to: ".",
-              search: (prev) => ({ ...(prev.turma ? { turma: prev.turma } : {}), ...(v === "modelo" ? { aba: "modelo" as const } : {}) }),
+              search: (prev) => ({ ...(prev.turma ? { turma: prev.turma } : {}), ...(v === "modelo" ? { aba: "modelo" as const } : v === "painel" ? { aba: "painel" as const } : {}) }),
             })
           }
         >
@@ -95,6 +95,7 @@ function BannerTemplatePage() {
             <TabsTrigger value="fila" className="gap-2">
               Fila de correção {count(waiting())}
             </TabsTrigger>
+            <TabsTrigger value="painel">Painel</TabsTrigger>
             <TabsTrigger value="modelo">Modelo no Canva e planilha</TabsTrigger>
           </TabsList>
 
@@ -103,7 +104,7 @@ function BannerTemplatePage() {
               <button
                 type="button"
                 aria-pressed={!picked}
-                onClick={() => navigate({ to: ".", search: {} })}
+                onClick={() => navigate({ to: ".", search: aba === "painel" ? { aba: "painel" as const } : {} })}
                 className={pill(!picked)}
               >
                 Todas as turmas
@@ -116,7 +117,7 @@ function BannerTemplatePage() {
                   key={c.id}
                   type="button"
                   aria-pressed={active}
-                  onClick={() => navigate({ to: ".", search: { turma: c.id, ...(queueTab ? {} : { aba: "modelo" as const }) } })}
+                  onClick={() => navigate({ to: ".", search: { turma: c.id, ...(aba ? { aba } : {}) } })}
                   className={pill(active)}
                 >
                   {!queueTab && isCanvaUrl(c.banner_template_url) && <Check className="size-3.5" />}
@@ -134,6 +135,14 @@ function BannerTemplatePage() {
               selectedId={grupo}
               onSelect={selectGroup}
               showClass={!picked && classes.length > 1}
+            />
+          </TabsContent>
+          <TabsContent value="painel">
+            <BannerBoard
+              rows={picked ? rows.filter((r) => r.classId === picked.id) : rows}
+              loading={loading}
+              showClass={!picked && classes.length > 1}
+              onOpen={(groupId) => navigate({ to: ".", search: { ...(picked ? { turma: picked.id } : {}), grupo: groupId } })}
             />
           </TabsContent>
           <TabsContent value="modelo">

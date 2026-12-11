@@ -6,7 +6,7 @@ import {
   mermaidFromSteps,
   type BannerFeedback,
 } from "./banner-review";
-import { overlayMarks } from "./banner-overlay";
+import { overlayMarks, postItMarks, type PostIt } from "./banner-overlay";
 import { formatPoints } from "./penalty";
 
 /** Pure model of the feedback PDF ("Devolutiva do banner"); `banner-report-pdf.ts` only draws it. */
@@ -36,6 +36,8 @@ export type BannerReportInput = {
   grade: number | null;
   releasedAt: string | null;
   rounds: ReportRound[];
+  /** Post-its the teacher stuck by hand on this same file. */
+  postIts?: PostIt[];
 };
 
 export function bannerReport(i: BannerReportInput): BannerReport {
@@ -105,6 +107,9 @@ export function bannerReport(i: BannerReportInput): BannerReport {
       ? [{ kind: "list", items: overlayMarks(f.annotations).map((m) => `${m.n}. [${SEVERITY_LABEL[m.severity]}]${m.section ? ` ${m.section}:` : ""} ${m.note}`) }]
       : [],
   );
+
+  const stuck = postItMarks(i.postIts ?? [], overlayMarks(f.annotations).length);
+  add("Post-its da professora", stuck.length > 0 ? [{ kind: "list", items: stuck.map((m) => `${m.n}. ${m.note}`) }] : []);
 
   if (f.resubmission) {
     add("Auditoria do reenvio", [

@@ -34,7 +34,7 @@ import {
   type Severity,
 } from "@/lib/banner-review";
 import { annotationNote, diagnosisNotes } from "@/lib/banner-print";
-import { overlayMarks } from "@/lib/banner-overlay";
+import { overlayMarks, postItMarks, type PostIt } from "@/lib/banner-overlay";
 import { BannerViewer } from "@/components/banner-viewer";
 import { formatPoints } from "@/lib/penalty";
 import { fmtDateTime } from "@/lib/format";
@@ -157,6 +157,7 @@ export function DiagnosisView({
   total,
   onUse,
   bannerPath,
+  postIts,
 }: {
   feedback: BannerFeedback;
   createdAt: string;
@@ -168,9 +169,12 @@ export function DiagnosisView({
   onUse?: (text: string) => void;
   /** The file this diagnosis read; with it the marks can be seen drawn over the banner. */
   bannerPath?: string | null | undefined;
+  /** The teacher's post-its on this same file, drawn with the AI's marks. */
+  postIts?: PostIt[] | undefined;
 }) {
   const [onBanner, setOnBanner] = useState(false);
   const marks = useMemo(() => overlayMarks(f.annotations), [f.annotations]);
+  const viewerMarks = useMemo(() => [...marks, ...postItMarks(postIts ?? [], marks.length)], [marks, postIts]);
   const reasons = criticalReasons(f);
   const axisComment = (key: string) => f.axisComments.find((a) => a.key === key)?.comment ?? "";
   const checkNotes = onUse ? diagnosisNotes({ ...f, annotations: [] }) : [];
@@ -281,7 +285,7 @@ export function DiagnosisView({
               </Button>
               {onBanner && (
                 <>
-                  <BannerViewer path={bannerPath} fileName={fileName} marks={marks} className="h-[75vh] overflow-hidden rounded-lg border border-border" />
+                  <BannerViewer path={bannerPath} fileName={fileName} marks={viewerMarks} className="h-[75vh] overflow-hidden rounded-lg border border-border" />
                   {!marks.some((m) => m.box) && (
                     <p className="text-xs text-muted-foreground">
                       Este diagnóstico é anterior às marcações com posição: as anotações aparecem ao lado do banner. Refaça o diagnóstico

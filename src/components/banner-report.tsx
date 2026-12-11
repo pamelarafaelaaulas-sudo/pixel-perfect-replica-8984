@@ -3,7 +3,7 @@ import { Download, FileText, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { downloadBlob, fetchBannerBlob } from "@/lib/banner-files";
-import { overlayMarks } from "@/lib/banner-overlay";
+import { allMarks } from "@/lib/banner-overlay";
 import { bannerReport, reportFileName, type BannerReportInput } from "@/lib/banner-report";
 
 /**
@@ -26,7 +26,7 @@ export function BannerReportButton({ input, path }: { input: BannerReportInput; 
       if (path) {
         try {
           const { annotatedBannerJpeg } = await import("@/lib/banner-render");
-          cover = await annotatedBannerJpeg(await fetchBannerBlob(path), path, overlayMarks(input.feedback.annotations));
+          cover = await annotatedBannerJpeg(await fetchBannerBlob(path), path, allMarks(input.feedback.annotations, input.postIts ?? []));
         } catch (e) {
           console.warn("Banner cover failed", e);
         }

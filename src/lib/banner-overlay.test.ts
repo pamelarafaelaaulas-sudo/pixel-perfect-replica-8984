@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boxFromGrid, overlayMarks, parseBox, placeNotes } from "./banner-overlay";
+import { allMarks, boxFromGrid, clickPoint, overlayMarks, parseBox, placeNotes } from "./banner-overlay";
 
 describe("banner overlay boxes", () => {
   it("reads the AI grid [ymin, xmin, ymax, xmax] of 0–1000 as fractions of the page", () => {
@@ -59,5 +59,29 @@ describe("margin notes", () => {
     const { tops, height } = placeNotes(items, 1000, 10);
     expect(tops[0]).toBe(10);
     expect(height).toBe(10 + 6 * 310);
+  });
+});
+
+describe("teacher post-its", () => {
+  it("numbers the post-its after the AI annotations, top of the banner first", () => {
+    const marks = allMarks(
+      [{ severity: "critico", section: "Título", note: "Trocar o título" }],
+      [
+        { id: "b", x: 0.5, y: 0.8, note: "Aumentar a fonte" },
+        { id: "a", x: 0.2, y: 0.1, note: " Trocar o gráfico " },
+      ],
+    );
+    expect(marks.map((m) => [m.n, m.note, m.author ?? null])).toEqual([
+      [1, "Trocar o título", null],
+      [2, "Trocar o gráfico", "professora"],
+      [3, "Aumentar a fonte", "professora"],
+    ]);
+    expect(marks[1]?.box).not.toBeNull();
+  });
+
+  it("turns a click into a position inside the page", () => {
+    expect(clickPoint(150, 260, { left: 100, top: 60, width: 200, height: 400 })).toEqual({ x: 0.25, y: 0.5 });
+    expect(clickPoint(900, 0, { left: 100, top: 60, width: 200, height: 400 })).toEqual({ x: 1, y: 0 });
+    expect(clickPoint(10, 10, { left: 0, top: 0, width: 0, height: 0 })).toBeNull();
   });
 });
