@@ -1710,6 +1710,7 @@ export type Database = {
       }
       profiles: {
         Row: {
+          avatar: Json | null
           created_at: string
           email: string
           id: string
@@ -1718,6 +1719,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          avatar?: Json | null
           created_at?: string
           email: string
           id: string
@@ -1725,6 +1727,7 @@ export type Database = {
           whatsapp?: string | null
         }
         Update: {
+          avatar?: Json | null
           created_at?: string
           email?: string
           id?: string

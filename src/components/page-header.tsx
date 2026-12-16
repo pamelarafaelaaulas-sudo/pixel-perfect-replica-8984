@@ -11,22 +11,26 @@ export function PageHeader({
   description,
   actions,
   mascot,
+  leading,
 }: {
   eyebrow?: ReactNode;
   title: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;
   mascot?: boolean;
+  /** Shown in place of the logo, e.g. the student's own avatar. */
+  leading?: ReactNode;
 }) {
   const { data: me } = useQuery({ ...meQuery, enabled: !!mascot });
   const isOwner = isOwnerEmail(me?.email);
   return (
     <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
       <div className="flex min-w-0 items-center gap-4">
-        {mascot && !isOwner && (
+        {leading}
+        {mascot && !leading && !isOwner && (
           <img src={logo.url} alt="FECITI Flow" className="h-20 w-auto shrink-0 rounded-xl bg-card shadow-paper md:h-24" />
         )}
-        {mascot && isOwner && (
+        {mascot && !leading && isOwner && (
           <span className="relative size-20 shrink-0 overflow-hidden rounded-full bg-brand-gradient shadow-paper ring-4 ring-highlight md:size-24">
             <img
               src={caricature}

@@ -52,6 +52,7 @@ import { RenameGroupButton } from "@/components/rename-group";
 import { TransferGroupButton } from "@/components/transfer-group";
 import { DeleteGroupButton, MoveMemberButton } from "@/components/group-admin";
 import { TeacherDiaryAI } from "@/components/diary-ai";
+import { StudentAvatar } from "@/components/student-avatar";
 
 export const Route = createFileRoute("/_authenticated/professora/grupo/$groupId")({
   staticData: { sitemap: false },
@@ -209,7 +210,8 @@ function TeacherGroupPage() {
       <section className="mb-6 grid gap-3 sm:grid-cols-3">
         {members.map((m) => (
           <div key={m.id} className="card-paper flex items-center justify-between gap-3 p-4">
-            <div className="min-w-0">
+            <StudentAvatar avatar={m.profiles?.avatar} name={m.profiles?.name ?? ""} className="size-11" />
+            <div className="min-w-0 flex-1">
               <Link
                 to="/professora/aluno/$studentId"
                 params={{ studentId: m.student_id }}

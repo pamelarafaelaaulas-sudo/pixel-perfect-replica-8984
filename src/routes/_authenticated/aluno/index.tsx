@@ -16,6 +16,7 @@ import { fmtAgo } from "@/lib/format";
 import { AreaSelect, ProjectCodeTag } from "@/components/project-code";
 import { FairCountdown } from "@/components/fair-countdown";
 import { StudentAlerts } from "@/components/student-alerts";
+import { AvatarEditorButton } from "@/components/avatar-editor";
 import { RouteLoadError } from "@/components/route-load-state";
 
 export const Route = createFileRoute("/_authenticated/aluno/")({
@@ -45,10 +46,11 @@ function StudentHome() {
 
   return (
     <>
-      <PageHeader mascot
+      <PageHeader
+        leading={<AvatarEditorButton userId={me!.id} name={me!.name} avatar={me!.avatar} />}
         eyebrow="Área do aluno"
         title={`Olá, ${firstName}`}
-        description="Aqui ficam os projetos dos seus grupos. Para entrar numa turma nova, use o código que a professora passou."
+        description="Toque no círculo ao lado para criar o seu avatar. Aqui ficam os projetos dos seus grupos. Para entrar numa turma nova, use o código que a professora passou."
       />
 
       <FairCountdown

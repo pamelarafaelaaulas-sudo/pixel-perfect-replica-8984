@@ -540,6 +540,13 @@
       "when": 1797443981936,
       "tag": "0076_reward_orders_allow_item_delete",
       "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1797446627321,
+      "tag": "0077_profile_avatar",
+      "breakpoints": true
     }
   ]
 }

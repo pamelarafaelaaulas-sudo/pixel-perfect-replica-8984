@@ -93,6 +93,7 @@ import { ProjectDocxButton } from "@/components/project-docx";
 import { StudentWrittenFeedback, StudentWrittenResubmit, stageReviews, useWrittenRoundsSync } from "@/components/written-review";
 import { writtenPhaseText } from "@/lib/written-review";
 import type { ProjectRow } from "@/lib/project-row";
+import { StudentAvatar } from "@/components/student-avatar";
 
 export const Route = createFileRoute("/_authenticated/aluno/projeto/$groupId")({
   staticData: { sitemap: false },
@@ -399,8 +400,9 @@ function StudentProjectPage() {
                 href={whatsappLink(m.whatsapp)}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1 text-sm hover:text-primary"
+                className="inline-flex items-center gap-1.5 text-sm hover:text-primary"
               >
+                <StudentAvatar avatar={m.profiles?.avatar} name={m.profiles?.name ?? ""} className="size-7" />
                 <MessageCircle className="size-3.5" /> {m.profiles?.name}
                 {m.student_id === me?.id && " (você)"}
               </a>

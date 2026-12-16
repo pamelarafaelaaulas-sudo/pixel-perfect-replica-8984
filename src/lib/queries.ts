@@ -33,6 +33,7 @@ export const meQuery = queryOptions({
       email: user.email ?? "",
       name: profileRes.data?.name ?? user.email ?? "",
       whatsapp: profileRes.data?.whatsapp ?? "",
+      avatar: profileRes.data?.avatar ?? null,
       role,
       isMonitor: rolesRes.data?.some((r) => r.role === "monitor") ?? false,
     };
@@ -86,7 +87,7 @@ export const groupDetailQuery = (groupId: string) =>
         .select(
           `*,
           classes!groups_class_id_fkey(id, name, class_code, code_label, late_penalty_per_day, banner_template_url, banner_size, banner_sections, banner_instructions, ethics_form_template_url, diary_video_url, references_video_url, highlighted_article_url, diary_review_start, diary_review_end, schedules(*)),
-          group_members(id, student_id, whatsapp, profiles(name, email)),
+          group_members(id, student_id, whatsapp, profiles(name, email, avatar)),
           projects(*, phase_submissions(*), project_contributions(*), banner_reviews(*), written_reviews(*), banner_print_approvals(approved_at, file_path), banner_post_its(*)),
           grades(*)`,
         )
