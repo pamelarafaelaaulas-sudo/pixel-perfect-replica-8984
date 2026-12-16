@@ -2039,7 +2039,7 @@ export type Database = {
           delivered_at: string | null
           id: string
           item_category: string
-          item_id: string
+          item_id: string | null
           item_name: string
           status: string
           student_id: string
@@ -2055,7 +2055,7 @@ export type Database = {
           delivered_at?: string | null
           id?: string
           item_category?: string
-          item_id: string
+          item_id?: string | null
           item_name: string
           status?: string
           student_id: string
@@ -2070,7 +2070,7 @@ export type Database = {
           delivered_at?: string | null
           id?: string
           item_category?: string
-          item_id?: string
+          item_id?: string | null
           item_name?: string
           status?: string
           student_id?: string

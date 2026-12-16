@@ -26,6 +26,7 @@ export function RewardShop({ userId, teacher = false }: { userId: string; teache
   const [teacherFilter, setTeacherFilter] = useState("");
   const [confirm, setConfirm] = useState<Item | null>(null);
   const [editing, setEditing] = useState<Item | "new" | null>(null);
+  const [deleting, setDeleting] = useState<Item | null>(null);
   const selectedTeacher = teacherFilter || data.wallets[0]?.teacher_id || "";
   const wallet = data.wallets.find((w) => w.teacher_id === selectedTeacher);
   const items = data.items.filter((i) => teacher || i.teacher_id === selectedTeacher);
@@ -55,6 +56,15 @@ export function RewardShop({ userId, teacher = false }: { userId: string; teache
     onSuccess: refresh,
     onError: (e: Error) => toast.error(e.message),
   });
+  const remove = useMutation({
+    mutationFn: async (item: Item) => {
+      const { error } = await supabase.from("reward_items").delete().eq("id", item.id);
+      if (error) throw error;
+      if (item.image_path) await removeRewardImage(item.image_path);
+    },
+    onSuccess: async () => { setDeleting(null); await refresh(); toast.success("Item excluído do catálogo."); },
+    onError: (e: Error) => toast.error(e.message),
+  });
   const classes = [...new Set(data.orders.map((o) => o.class_name))].sort();
   const orders = data.orders.filter((o) => !teacher || ((!classFilter || o.class_name === classFilter) && (pendingOnly ? o.status === "pendente" : orderMonth(o.created_at) === month)));
   const pendingCount = data.orders.filter((o) => o.status === "pendente").length;
@@ -79,7 +89,7 @@ export function RewardShop({ userId, teacher = false }: { userId: string; teache
           <div className="flex flex-wrap items-center gap-2"><Badge variant="secondary">{item.category === "serviço" ? "Serviço" : "Objeto"}</Badge>{!item.active && <Badge variant="outline">Pausado</Badge>}</div>
           <h3 className="mt-3 break-words text-xl font-semibold">{item.name}</h3><p className="mt-2 flex-1 whitespace-pre-wrap break-words text-sm text-muted-foreground">{item.description}</p>
           <p className="my-4 text-lg font-semibold text-primary">{rewardPoints(item.cost)} FlowCoins</p>
-          {teacher ? <div className="flex flex-wrap gap-2"><Button variant="outline" size="sm" onClick={() => setEditing(item)}><Pencil /> Editar</Button><Button variant="ghost" size="sm" disabled={toggle.isPending} onClick={() => toggle.mutate(item)}>{item.active ? "Pausar" : "Publicar"}</Button></div> : <Button disabled={redeem.isPending || (item.category === "objeto" && physicalLimit) || !canRedeem(wallet?.balance ?? 0, item.cost)} onClick={() => setConfirm(item)}><ShoppingBag /> {item.category === "objeto" && physicalLimit ? "Limite mensal atingido" : canRedeem(wallet?.balance ?? 0, item.cost) ? "Resgatar" : "Saldo insuficiente"}</Button>}
+          {teacher ? <div className="flex flex-wrap gap-2"><Button variant="outline" size="sm" onClick={() => setEditing(item)}><Pencil /> Editar</Button><Button variant="ghost" size="sm" disabled={toggle.isPending} onClick={() => toggle.mutate(item)}>{item.active ? "Pausar" : "Publicar"}</Button><Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => setDeleting(item)}><Trash2 /> Excluir</Button></div> : <Button disabled={redeem.isPending || (item.category === "objeto" && physicalLimit) || !canRedeem(wallet?.balance ?? 0, item.cost)} onClick={() => setConfirm(item)}><ShoppingBag /> {item.category === "objeto" && physicalLimit ? "Limite mensal atingido" : canRedeem(wallet?.balance ?? 0, item.cost) ? "Resgatar" : "Saldo insuficiente"}</Button>}
         </article>)}</div>
       </TabsContent>
       <TabsContent value="orders" className="mt-6 space-y-5">
@@ -95,6 +105,7 @@ export function RewardShop({ userId, teacher = false }: { userId: string; teache
       </TabsContent>
     </Tabs>
     <Dialog open={!!confirm} onOpenChange={(open) => { if (!open && !redeem.isPending) setConfirm(null); }}><DialogContent><DialogHeader><DialogTitle>Confirmar resgate</DialogTitle></DialogHeader>{confirm && <>{confirm.image_url && <img src={confirm.image_url} alt={`Foto de ${confirm.name}`} className="max-h-56 w-full rounded-md bg-secondary object-contain" />}<p className="break-words">{confirm.name} · <strong>{rewardPoints(confirm.cost)} FlowCoins</strong></p><p className="text-sm text-muted-foreground">Saldo após o resgate: {rewardPoints((wallet?.balance ?? 0) - confirm.cost)} FlowCoins. Entrega na última aula do mês.</p><DialogFooter><Button variant="outline" disabled={redeem.isPending} onClick={() => setConfirm(null)}>Cancelar</Button><Button disabled={redeem.isPending} onClick={() => redeem.mutate(confirm.id)}>{redeem.isPending ? "Confirmando…" : "Confirmar resgate"}</Button></DialogFooter></>}</DialogContent></Dialog>
+    <Dialog open={!!deleting} onOpenChange={(open) => { if (!open && !remove.isPending) setDeleting(null); }}><DialogContent><DialogHeader><DialogTitle>Excluir item da lojinha</DialogTitle></DialogHeader>{deleting && <><p className="break-words">Tem certeza que deseja excluir <strong>{deleting.name}</strong> do catálogo?</p><p className="text-sm text-muted-foreground">Os pedidos já feitos pelos alunos continuam registrados na aba Pedidos.</p><DialogFooter><Button variant="outline" disabled={remove.isPending} onClick={() => setDeleting(null)}>Cancelar</Button><Button variant="destructive" disabled={remove.isPending} onClick={() => remove.mutate(deleting)}>{remove.isPending ? "Excluindo…" : "Excluir item"}</Button></DialogFooter></>}</DialogContent></Dialog>
     {editing && <ItemEditor userId={userId} item={editing === "new" ? null : editing} onClose={() => setEditing(null)} onSaved={refresh} />}
   </div>;
 }

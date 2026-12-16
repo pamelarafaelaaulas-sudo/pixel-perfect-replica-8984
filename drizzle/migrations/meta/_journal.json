@@ -533,6 +533,13 @@
       "when": 1797001883311,
       "tag": "0075_banner_post_its",
       "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1797443981936,
+      "tag": "0076_reward_orders_allow_item_delete",
+      "breakpoints": true
     }
   ]
 }
