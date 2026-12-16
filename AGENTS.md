@@ -10,6 +10,7 @@
 <!-- LOVABLE:END -->
 
 ## Architecture rules
+- Stage-4 scientific classification uses the fixed CNPq levels 1–3 in `research-classification-data.ts` and the controlled `ResearchClassificationPicker`; save through the existing collaborative `area_subarea` field, preserving legacy/free text and never rewriting the immutable project-code area.
 - Subdirectories have their own `AGENTS.md` (e.g. `src/lib/AGENTS.md`); read it before changing files there.
 - Roles live in `public.user_roles`; RLS uses security-definer helpers (`is_group_member`, `is_class_student`, ownership-scoped `teaches_class`/`teaches_group`/`teaches_student`). Teacher policies use the ownership helpers, never bare `is_teacher()`, because several teachers share the database.
 - Teacher role comes only from consuming a one-time `teacher_invites` code (`handle_new_user` or `redeem_teacher_invite`), so nobody self-promotes.

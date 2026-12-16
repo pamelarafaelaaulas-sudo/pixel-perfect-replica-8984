@@ -1,3 +1,4 @@
+- [x] Add CNPq cascading Grande Área and Área/Subárea selection in stage 4, preserving historical text and project codes; dependent-choice and save-format tests passed. Authenticated student save/reload not checked.
 - [x] Apply the per-student monthly physical redemption limit across wallets in Cuiaba time; 7 tests passed, authenticated physical/service resgates persisted after reload, second physical denied by server and UI, concurrent requests produced exactly one order; temporary records removed.
 - [x] Release delivery when a teammate leaves with unsaved live text or the screen is stale: untouched fields follow the saved copy; two authenticated students verified, temporary group removed.
 - [x] Implement peer-monitor assignments, restricted workspace, weekly check-ins and teacher session/review validation, private diary audio and Fundamental I scribe media.

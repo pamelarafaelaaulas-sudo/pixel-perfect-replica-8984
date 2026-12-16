@@ -7,6 +7,7 @@ import { ArrowLeft, CheckCircle2, Lock, MessageCircle, Plus, Save, Send, Star, T
 import { toast } from "sonner";
 import { ResearchPromptCard } from "@/components/research-prompt";
 import { ResearchTutorial } from "@/components/research-tutorial";
+import { ResearchClassificationPicker } from "@/components/research-classification";
 import { IdeaBank } from "@/components/idea-bank";
 import { StudentPhaseNavigation } from "@/components/student-phase-navigation";
 import { GroupResponsibilities } from "@/components/group-responsibilities";
@@ -513,7 +514,18 @@ function StudentProjectPage() {
                     ) : null
                   }
                 >
-                  {f.rows === 1 ? (
+                  {f.key === "area_subarea" ? (
+                    <>
+                      <ResearchClassificationPicker
+                        value={draft[f.key]}
+                        onChange={(v) => set(f.key, v)}
+                        disabled={!editable || !!live.editingBy(f.key)}
+                        onFocus={() => live.focus(f.key)}
+                        onBlur={() => live.focus(null)}
+                      />
+                      <LiveTag who={live.editingBy(f.key)?.name} />
+                    </>
+                  ) : f.rows === 1 ? (
                     <>
                     <Input
                       id={f.key}
