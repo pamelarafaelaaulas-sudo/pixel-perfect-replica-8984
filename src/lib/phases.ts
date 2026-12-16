@@ -121,6 +121,7 @@ export type FormField = {
   rows: number;
   placeholder?: string;
   optional?: boolean;
+  suggestions?: string[];
 };
 
 /** The fields students fill in for each text stage (stage 2 uses the articles editor). */
@@ -142,7 +143,14 @@ export const PHASE_FORM: Record<number, FormField[]> = {
   ],
   4: [
     { key: "title", label: "Título", rows: 1 },
-    { key: "institution", label: "Instituição de desenvolvimento, cidade - UF", rows: 1, placeholder: "Ex.: Escola Estadual X, Cuiabá - MT", optional: true },
+    {
+      key: "institution",
+      label: "Instituição de desenvolvimento, cidade - UF",
+      rows: 1,
+      placeholder: "Ex.: Colégio Status, Campo Grande - MS",
+      optional: true,
+      suggestions: ["Colégio Status, Campo Grande - MS"],
+    },
     { key: "area_subarea", label: "Área - Subárea", rows: 1, placeholder: "Ex.: Ciências Biológicas - Ecologia", optional: true },
   ],
   5: [{ key: "general_objective", label: "Objetivo geral", rows: 3 }],

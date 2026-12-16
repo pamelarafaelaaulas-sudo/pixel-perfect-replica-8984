@@ -515,7 +515,41 @@ function StudentProjectPage() {
                 >
                   {f.rows === 1 ? (
                     <>
-                    <Input id={f.key} value={draft[f.key]} placeholder={f.placeholder} readOnly={!!live.editingBy(f.key)} onFocus={() => live.focus(f.key)} onBlur={() => live.focus(null)} onChange={(e) => set(f.key, e.target.value)} />
+                    <Input
+                      id={f.key}
+                      value={draft[f.key]}
+                      placeholder={f.placeholder}
+                      {...(f.suggestions?.length ? { list: `${f.key}-suggestions` } : {})}
+                      readOnly={!!live.editingBy(f.key)}
+                      onFocus={() => live.focus(f.key)}
+                      onBlur={() => live.focus(null)}
+                      onChange={(e) => set(f.key, e.target.value)}
+                    />
+                    {f.suggestions?.length ? (
+                      <>
+                        <datalist id={`${f.key}-suggestions`}>
+                          {f.suggestions.map((s) => <option key={s} value={s} />)}
+                        </datalist>
+                        {editable && (
+                          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                            <span className="text-xs text-muted-foreground">Escolha rápida:</span>
+                            {f.suggestions.map((s) => (
+                              <Button
+                                key={s}
+                                type="button"
+                                size="sm"
+                                variant={draft[f.key] === s ? "secondary" : "outline"}
+                                className="h-7 px-2.5 text-xs"
+                                disabled={!!live.editingBy(f.key)}
+                                onClick={() => set(f.key, s)}
+                              >
+                                {s}
+                              </Button>
+                            ))}
+                          </div>
+                        )}
+                      </>
+                    ) : null}
                     <LiveTag who={live.editingBy(f.key)?.name} />
                     </>
                   ) : (
