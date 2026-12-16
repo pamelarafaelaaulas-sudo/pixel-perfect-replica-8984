@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { diaryEntriesQuery, diaryGradesQuery, diarySubmissionsQuery } from "@/lib/queries";
+import { StudentAvatar } from "@/components/student-avatar";
 import {
   DIARY_KINDS,
   DIARY_MAX_BACKDATE_DAYS,
@@ -85,7 +86,7 @@ export function StatsLine({ s }: { s: DiaryStats }) {
 }
 
 /** Chronological history of diary entries, grouped by day. */
-export function DiaryTimeline({ entries, nameOf }: { entries: Entry[]; nameOf?: ((id: string) => string) | undefined }) {
+export function DiaryTimeline({ entries, nameOf, avatarOf }: { entries: Entry[]; nameOf?: ((id: string) => string) | undefined; avatarOf?: ((id: string) => unknown) | undefined }) {
   if (entries.length === 0) return <p className="text-sm italic text-muted-foreground">Nenhum registro ainda.</p>;
   const days = [...new Set(entries.map((e) => e.entry_date))];
   return (
@@ -101,7 +102,7 @@ export function DiaryTimeline({ entries, nameOf }: { entries: Entry[]; nameOf?: 
                 <li key={e.id} className="rounded-lg border border-border bg-card p-3 text-sm">
                   <div className="mb-1 flex flex-wrap items-center gap-2">
                     <Badge variant={KIND_BADGE[e.kind] ?? "muted"}>{diaryKindLabel(e.kind)}</Badge>
-                    {nameOf && <span className="text-xs font-medium text-foreground">{nameOf(e.student_id)}</span>}
+                    {nameOf && <span className="flex items-center gap-1.5 text-xs font-medium text-foreground">{avatarOf && <StudentAvatar avatar={avatarOf(e.student_id)} name={nameOf(e.student_id)} className="size-6" />}{nameOf(e.student_id)}</span>}
                     <span className="text-xs text-muted-foreground">escrito em {fmtDateTime(e.created_at)}</span>
                   </div>
                   {e.photo_path && <DiaryPhoto path={e.photo_path} />}
@@ -277,7 +278,7 @@ function DiaryGradeForm({
 }
 
 /** Teacher, group page (3rd bimestre only): each student's diary history, stats and grade. */
-export function TeacherDiaryTab({ groupId, members }: { groupId: string; members: { id: string; name: string }[] }) {
+export function TeacherDiaryTab({ groupId, members }: { groupId: string; members: { id: string; name: string; avatar?: unknown }[] }) {
   const entries = useQuery(diaryEntriesQuery(groupId));
   const grades = useQuery(diaryGradesQuery(groupId));
   const today = diaryToday();
@@ -294,7 +295,7 @@ export function TeacherDiaryTab({ groupId, members }: { groupId: string; members
         return (
           <section key={m.id} className="space-y-4">
             <h3 className="flex items-center gap-2 text-lg font-semibold">
-              <CalendarDays className="size-5 text-primary" /> {m.name}
+              <StudentAvatar avatar={m.avatar} name={m.name} className="size-9" /> {m.name}
             </h3>
             <StatsLine s={diaryStats(mine, today)} />
             <DiaryGradeForm

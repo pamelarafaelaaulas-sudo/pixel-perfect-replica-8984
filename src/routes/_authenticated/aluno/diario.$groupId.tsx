@@ -47,6 +47,7 @@ function DiaryPage() {
   if (!group || !me) return null;
   const members = group.group_members ?? [];
   const nameOf = (id: string) => members.find((m) => m.student_id === id)?.profiles?.name ?? "Ex-integrante";
+  const avatarOf = (id: string) => members.find((m) => m.student_id === id)?.profiles?.avatar ?? null;
   const mine = entries.filter((e) => e.student_id === me.id);
   const grade = grades.find((g) => g.student_id === me.id);
 
@@ -77,7 +78,7 @@ function DiaryPage() {
               <TabsTrigger value="grupo">Todo o grupo</TabsTrigger>
             </TabsList>
           </Tabs>
-          <DiaryTimeline entries={view === "meus" ? mine : entries} nameOf={view === "grupo" ? nameOf : undefined} />
+          <DiaryTimeline entries={view === "meus" ? mine : entries} nameOf={view === "grupo" ? nameOf : undefined} avatarOf={avatarOf} />
         </section>
 
         <aside className="space-y-4">

@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { rewardShopQuery } from "@/lib/reward-queries";
+import { StudentAvatar } from "@/components/student-avatar";
 import { ACTIVITY_COINS, REWARD_IMAGE_TYPES, canRedeem, orderMonth, physicalRewardLimitReached, rewardImageProblem, rewardPoints } from "@/lib/reward-rules";
 import { removeRewardImage, uploadRewardImage } from "@/lib/reward-image";
 import { Button } from "@/components/ui/button";
@@ -75,7 +76,7 @@ export function RewardShop({ userId, teacher = false }: { userId: string; teache
       <div>Entrega presencial na última aula de cada mês.<p className="text-muted-foreground">Limite: 1 resgate de item físico por aluno por mês. Serviços não entram no limite.</p><p className="text-muted-foreground">Como ganhar: check-in semanal em dia +{ACTIVITY_COINS.checkin} FlowCoins · página do Diário de Bordo com foto e relato de 4 palavras ou mais +{ACTIVITY_COINS.diario} FlowCoins (1 por dia), para cada integrante da equipe.</p>{!teacher && physicalLimit && <p className="mt-1 font-medium">Seu resgate físico deste mês já foi utilizado.</p>}</div>
     </div>
     {!teacher && <section className="flex flex-wrap items-end justify-between gap-5 border-b border-border pb-6">
-      <div><p className="flex items-center gap-2 text-sm text-muted-foreground"><Wallet className="size-4" /> Seu saldo de FlowCoins</p><p className="mt-2 text-4xl font-semibold text-primary">{rewardPoints(wallet?.balance ?? 0)} <span className="text-lg">FlowCoins</span></p></div>
+      <div className="flex items-center gap-4"><StudentAvatar avatar={data.avatars[userId]?.avatar} name={data.avatars[userId]?.name ?? ""} className="size-16" /><div><p className="flex items-center gap-2 text-sm text-muted-foreground"><Wallet className="size-4" /> Seu saldo de FlowCoins</p><p className="mt-2 text-4xl font-semibold text-primary">{rewardPoints(wallet?.balance ?? 0)} <span className="text-lg">FlowCoins</span></p></div></div>
       <div className="flex flex-wrap gap-6 text-sm"><div><p className="text-muted-foreground">Conquistados</p><p className="text-xl font-semibold">{rewardPoints(wallet?.earned ?? 0)}</p></div><div><p className="text-muted-foreground">Usados em resgates</p><p className="text-xl font-semibold">{rewardPoints(wallet?.spent ?? 0)}</p></div></div>
       {data.wallets.length > 1 && <label className="space-y-1 text-sm">Professora<select aria-label="Carteira da professora" className="block max-w-full rounded-md border border-input bg-background p-2" value={selectedTeacher} onChange={(e) => setTeacherFilter(e.target.value)}>{data.wallets.map((w) => <option key={w.teacher_id} value={w.teacher_id}>{w.teacher_name}</option>)}</select></label>}
     </section>}
@@ -99,7 +100,7 @@ export function RewardShop({ userId, teacher = false }: { userId: string; teache
           <label className="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" checked={pendingOnly} onChange={(e) => setPendingOnly(e.target.checked)} /> Todos os pendentes, inclusive meses anteriores</label>
         </div>}
         {orders.length === 0 ? <p className="py-10 text-center text-muted-foreground">Nenhum pedido {teacher ? "neste filtro" : "por enquanto"}.</p> : <div className="divide-y divide-border border-y border-border">{orders.map((o) => <article key={o.id} className="flex flex-wrap items-center justify-between gap-4 py-5">
-          <div className="min-w-0 flex-1"><h3 className="break-words text-lg font-semibold">{o.item_name}</h3>{teacher && <p className="break-words text-sm">{o.student_name} · {o.class_name}</p>}<p className="mt-1 text-sm text-muted-foreground">{rewardPoints(o.cost)} FlowCoins · {new Date(o.created_at).toLocaleDateString("pt-BR", { timeZone: "America/Cuiaba" })}</p>{o.delivered_at && <p className="mt-1 text-xs text-success">Entregue em {new Date(o.delivered_at).toLocaleDateString("pt-BR", { timeZone: "America/Cuiaba" })}</p>}</div>
+          <div className="min-w-0 flex-1"><h3 className="break-words text-lg font-semibold">{o.item_name}</h3>{teacher && <p className="flex min-w-0 items-center gap-2 break-words text-sm"><StudentAvatar avatar={data.avatars[o.student_id]?.avatar} name={o.student_name} className="size-7" /><span className="min-w-0">{o.student_name} · {o.class_name}</span></p>}<p className="mt-1 text-sm text-muted-foreground">{rewardPoints(o.cost)} FlowCoins · {new Date(o.created_at).toLocaleDateString("pt-BR", { timeZone: "America/Cuiaba" })}</p>{o.delivered_at && <p className="mt-1 text-xs text-success">Entregue em {new Date(o.delivered_at).toLocaleDateString("pt-BR", { timeZone: "America/Cuiaba" })}</p>}</div>
           {teacher && o.status === "pendente" ? <Button variant="outline" disabled={deliver.isPending} onClick={() => deliver.mutate(o.id)}><Check /> Marcar entregue</Button> : <Badge variant={o.status === "entregue" ? "secondary" : "highlight"}>{o.status === "entregue" ? "Entregue" : "Aguardando entrega"}</Badge>}
         </article>)}</div>}
       </TabsContent>

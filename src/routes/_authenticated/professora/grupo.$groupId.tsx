@@ -379,7 +379,7 @@ function TeacherGroupPage() {
               Avaliação do 3º bimestre, aberta até {fmtDateTime(diaryWindow.end)}. A nota e as observações aparecem para cada aluno no
               diário dele.
             </p>
-            <TeacherDiaryTab groupId={groupId} members={members.map((m) => ({ id: m.student_id, name: m.profiles?.name ?? "Aluno" }))} />
+            <TeacherDiaryTab groupId={groupId} members={members.map((m) => ({ id: m.student_id, name: m.profiles?.name ?? "Aluno", avatar: m.profiles?.avatar ?? null }))} />
             </>}
           </TabsContent>
 
