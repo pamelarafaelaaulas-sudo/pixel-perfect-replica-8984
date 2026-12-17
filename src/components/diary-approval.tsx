@@ -20,7 +20,7 @@ function snapshotEntries(raw: unknown): Entry[] {
   return raw.filter((v): v is Entry => !!v && typeof v === "object" && ["id", "student_id", "entry_date", "kind", "content", "created_at"].every((key) => typeof v[key] === "string"));
 }
 
-export function DiaryApproval({ groupId, teacher = false, nameOf }: { groupId: string; teacher?: boolean; nameOf: (id: string) => string }) {
+export function DiaryApproval({ groupId, teacher = false, nameOf, avatarOf }: { groupId: string; teacher?: boolean; nameOf: (id: string) => string; avatarOf?: ((id: string) => unknown) | undefined }) {
   const { data: submissions } = useSuspenseQuery(diarySubmissionsQuery(groupId));
   const { data: entries } = useSuspenseQuery(diaryEntriesQuery(groupId));
   const { data: roles } = useSuspenseQuery(groupResponsibilitiesQuery(groupId));
@@ -89,7 +89,7 @@ export function DiaryApproval({ groupId, teacher = false, nameOf }: { groupId: s
         <p className="text-sm font-semibold">{fmtDateTime(s.submitted_at)} · {s.status === "approved" ? "Aprovado" : s.status === "pending" ? "Aguardando aprovação" : "Correções solicitadas"}</p>
         {s.teacher_note && <p className="whitespace-pre-wrap text-sm">{s.teacher_note}</p>}
         {s.ai_feedback && <p className="whitespace-pre-wrap text-sm">{s.ai_feedback}</p>}
-        <DiaryTimeline entries={snapshotEntries(s.entries_snapshot)} nameOf={nameOf} />
+        <DiaryTimeline entries={snapshotEntries(s.entries_snapshot)} nameOf={nameOf} avatarOf={avatarOf} />
       </div>)}</div>
     </details>}
   </section>;

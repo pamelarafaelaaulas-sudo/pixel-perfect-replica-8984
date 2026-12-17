@@ -2,6 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Award } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { classMedalsQuery } from "@/lib/queries";
+import { supabase } from "@/integrations/supabase/client";
+import { StudentAvatar } from "@/components/student-avatar";
 import { MEDAL_EMOJI, MEDAL_KINDS, MEDAL_LABEL, MEDAL_POINTS, scoreboardRankings, type ScoreboardRow, type MedalKind, type MedalTally } from "@/lib/medals";
 import { phaseMeta } from "@/lib/phases";
 import { formatPoints } from "@/lib/penalty";
@@ -87,6 +89,27 @@ export function StudentMedals({ classId, groupId, groupName }: { classId: string
 }
 
 export function MedalScoreboards({ rows, classId, groupId }: { rows: ScoreboardRow[]; classId?: string | undefined; groupId?: string | undefined }) {
+  const groupIds = [...new Set(rows.map((r) => r.group_id))].sort();
+  const { data: members = [] } = useQuery({
+    queryKey: ["medals", "avatars", groupIds],
+    enabled: groupIds.length > 0,
+    queryFn: async () => {
+      // RLS keeps peers' identities restricted to the group and its teacher.
+      const people: { group_id: string; student_id: string; profiles: { name: string; avatar: unknown } | null }[] = [];
+      for (let i = 0; i < groupIds.length; i += 100) {
+        let offset = 0;
+        while (true) {
+          const { data, error } = await supabase.from("group_members").select("group_id, student_id, profiles(name, avatar)").in("group_id", groupIds.slice(i, i + 100)).order("id").range(offset, offset + 299);
+          if (error) throw error;
+          if (!data?.length) break;
+          people.push(...data);
+          offset += data.length;
+        }
+      }
+      return people;
+    },
+    staleTime: 30_000,
+  });
   const rankings = scoreboardRankings(rows, classId);
   const pools = [...new Set(rankings.classes.map((c) => c.poolKey))];
   return <div className="space-y-6">
@@ -97,7 +120,7 @@ export function MedalScoreboards({ rows, classId, groupId }: { rows: ScoreboardR
         return <div key={id} className="space-y-2">
           {!classId && <h3 className="text-sm font-medium text-muted-foreground">{groups[0]?.className}</h3>}
           <ol className="divide-y divide-border">{groups.map((g) => <li key={g.id} className={cn("flex items-start justify-between gap-3 py-2 text-sm", g.id === groupId && "font-semibold text-primary")}>
-            <span className="min-w-0 break-words">{g.tally.total > 0 ? `${g.position}º` : "—"} · {g.name}</span>
+            <div className="min-w-0"><span className="break-words">{g.tally.total > 0 ? `${g.position}º` : "—"} · {g.name}</span><div role="group" aria-label={`Avatares dos integrantes de ${g.name}`} className="mt-1 flex flex-wrap gap-1">{members.filter((m) => m.group_id === g.id).map((m) => <StudentAvatar key={m.student_id} avatar={m.profiles?.avatar} name={m.profiles?.name ?? "Aluno"} className="size-7" />)}</div></div>
             <span className="shrink-0">{formatPoints(g.tally.points)} FlowCoins</span>
           </li>)}</ol>
         </div>;

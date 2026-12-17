@@ -67,7 +67,7 @@ function DiaryPage() {
       />
 
       <GroupResponsibilities groupId={groupId} members={members} editable />
-      <DiaryApproval groupId={groupId} nameOf={nameOf} />
+      <DiaryApproval groupId={groupId} nameOf={nameOf} avatarOf={avatarOf} />
 
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <section className="card-paper space-y-5 p-6">

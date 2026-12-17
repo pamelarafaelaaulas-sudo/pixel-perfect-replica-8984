@@ -60,3 +60,5 @@
 - [x] Physical medal order for the factory on the medals page (final podium per class or one stage; copy and spreadsheet verified).
 - [x] Student "Inscrição em Feira Externa & Documentação" page, locked until approval (also on the server), with per-member data and signed image term; teacher's Feira tab lists registrations.
 - [ ] Verify the fair registration page and the group's PDF copy with a student's session (only the teacher session was available in this check).
+
+- [x] Extend student avatars to diary author labels, teacher diary headings, medal scoreboard teams and shop wallets/orders; compilation passed; teacher scoreboard initials and shop orders verified. Student wallet and diary screens not exercised.

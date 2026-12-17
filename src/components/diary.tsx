@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BookOpen, Camera, CalendarDays, Loader2, NotebookPen, Plus, Save } from "lucide-react";
+import { BookOpen, Camera, Loader2, NotebookPen, Plus, Save } from "lucide-react";
 import { toast } from "sonner";
 import { ACTIVITY_COINS } from "@/lib/reward-rules";
 import { format, parseISO } from "date-fns";

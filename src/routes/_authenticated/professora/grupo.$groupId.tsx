@@ -132,6 +132,7 @@ function TeacherGroupPage() {
   const project = group.projects;
   const members = group.group_members ?? [];
   const nameOf = (id: string) => members.find((m) => m.student_id === id)?.profiles?.name ?? "Ex-integrante";
+  const avatarOf = (id: string) => members.find((m) => m.student_id === id)?.profiles?.avatar ?? null;
   const perDay = Number(cls.late_penalty_per_day);
   const lateness = projectLateness({
     currentPhase: project?.current_phase ?? 1,
@@ -373,7 +374,7 @@ function TeacherGroupPage() {
         )}
           <TabsContent value="diario" className="p-0">
             <TeacherDiaryAI groupId={groupId} />
-            <DiaryApproval groupId={groupId} teacher nameOf={nameOf} />
+            <DiaryApproval groupId={groupId} teacher nameOf={nameOf} avatarOf={avatarOf} />
             {diaryOpen && <>
             <p className="mb-6 text-sm text-muted-foreground">
               Avaliação do 3º bimestre, aberta até {fmtDateTime(diaryWindow.end)}. A nota e as observações aparecem para cada aluno no
