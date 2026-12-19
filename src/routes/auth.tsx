@@ -2,6 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Brand } from "@/components/brand";
+import { RouteLoadError, RouteLoadPending } from "@/components/route-load-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
@@ -13,6 +14,10 @@ import { lovable } from "@/integrations/lovable";
 
 export const Route = createFileRoute("/auth")({
   staticData: { sitemap: false },
+  // Recovery must not depend on the same lazy module as the sign-in form.
+  codeSplitGroupings: [["component"]],
+  errorComponent: RouteLoadError,
+  pendingComponent: RouteLoadPending,
   head: () => ({
     meta: [
       { title: "Entrar — FECITI Flow" },
